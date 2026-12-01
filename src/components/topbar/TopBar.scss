@@ -1,0 +1,112 @@
+.admin-topbar {
+  height: 60px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+
+  @media (max-width: 768px) {
+    padding: 0 16px;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .menu-toggle-btn {
+    display: none;
+    padding: 6px;
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    &:hover {
+      background-color: var(--bg-hover);
+    }
+    @media (max-width: 1024px) {
+      display: inline-flex;
+    }
+  }
+
+  .health-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background-color: var(--bg-surface-muted);
+    border: 1px solid var(--border-color);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+
+    .health-sep {
+      @media (max-width: 640px) {
+        display: none;
+      }
+    }
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .admin-chip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 8px 4px 4px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface-muted);
+    transition: var(--default-transition);
+
+    &:hover {
+      background: var(--bg-hover);
+    }
+  }
+
+  .admin-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--primary-color);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .admin-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    padding-right: 4px;
+
+    @media (max-width: 640px) {
+      display: none;
+    }
+
+    .admin-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .admin-role {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+  }
+}

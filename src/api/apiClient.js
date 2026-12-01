@@ -1,8 +1,7 @@
 import axios from "axios";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
-// Create centralized axios instance
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
@@ -22,7 +21,25 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
-// Request interceptor to attach access token
+export const clearAuthStorage = () => {
+  localStorage.removeItem("token");
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  localStorage.removeItem("userId");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("userEmail");
+  localStorage.removeItem("userName");
+  localStorage.removeItem("isAuthenticated");
+};
+
+const handleAuthFailure = (reason = "") => {
+  clearAuthStorage();
+  if (!window.location.pathname.includes("/login")) {
+    const query = reason ? `?reason=${encodeURIComponent(reason)}` : "";
+    window.location.href = `/login${query}`;
+  }
+};
+
 apiClient.interceptors.request.use(
   (config) => {
     const token =
@@ -35,34 +52,40 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor to handle token expiration & silent refresh
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-
-    // If there is no response (network down) or no request config, propagate
     if (!error.response || !originalRequest) {
       return Promise.reject(error);
     }
 
     const status = error.response.status;
+    const data = error.response.data || {};
+    const errorCode = data.code || data.error || "";
+    const errorMsg = data.message || "";
+
+    if (
+      status === 403 &&
+      (errorCode === "ACCOUNT_SUSPENDED" ||
+        errorMsg.toUpperCase().includes("ACCOUNT_SUSPENDED"))
+    ) {
+      handleAuthFailure("suspended");
+      return Promise.reject(error);
+    }
+
     const isAuthEndpoint =
       originalRequest.url?.includes("/auth/login") ||
       originalRequest.url?.includes("/auth/refresh");
 
-    // Only intercept 401 Unauthorized for non-auth endpoints
     if (status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       const refreshToken = localStorage.getItem("refreshToken");
-
       if (!refreshToken) {
-        // No refresh token available, logout and redirect
         handleAuthFailure();
         return Promise.reject(error);
       }
 
       if (isRefreshing) {
-        // Queue this request until current refresh finishes
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
@@ -77,14 +100,14 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        // Make refresh call directly using base axios to bypass interceptors
         const response = await axios.post(
           `${API_BASE_URL}/auth/refresh`,
           { refreshToken },
           { withCredentials: true }
         );
 
-        const newAccessToken = response.data?.accessToken;
+        const newAccessToken =
+          response.data?.accessToken || response.data?.token;
         const newRefreshToken = response.data?.refreshToken;
 
         if (newAccessToken) {
@@ -99,9 +122,8 @@ apiClient.interceptors.response.use(
 
           processQueue(null, newAccessToken);
           return apiClient(originalRequest);
-        } else {
-          throw new Error("No access token returned from refresh");
         }
+        throw new Error("No access token returned from refresh");
       } catch (refreshErr) {
         processQueue(refreshErr, null);
         handleAuthFailure();
@@ -115,17 +137,28 @@ apiClient.interceptors.response.use(
   }
 );
 
-const handleAuthFailure = () => {
-  localStorage.removeItem("token");
-  localStorage.removeItem("accessToken");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("userId");
-  localStorage.removeItem("isAuthenticated");
-
-  // Prevent multiple alerts or redirects if already on login page
-  if (!window.location.pathname.includes("/login")) {
-    window.location.href = "/login";
+/**
+ * Unwraps standard API payloads that may return { data: ... } or direct objects.
+ */
+export const unwrapData = (response) => {
+  const body = response?.data;
+  if (body && typeof body === "object" && "data" in body && body.data !== undefined) {
+    return body.data;
   }
+  return body;
+};
+
+/**
+ * Extracts a human-readable error message from an Axios error.
+ */
+export const extractErrorMessage = (error, fallback = "An unexpected error occurred.") => {
+  if (!error) return fallback;
+  const data = error.response?.data;
+  if (typeof data === "string" && data.trim()) return data;
+  if (data?.message) return data.message;
+  if (data?.error?.message) return data.error.message;
+  if (typeof data?.error === "string") return data.error;
+  return error.message || fallback;
 };
 
 export default apiClient;

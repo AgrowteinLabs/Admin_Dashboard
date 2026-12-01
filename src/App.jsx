@@ -1,29 +1,31 @@
 import { useContext, useEffect } from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import "./App.scss";
 import { ThemeContext } from "./context/ThemeContext";
-import { DARK_THEME, LIGHT_THEME } from "./constants/themeConstants";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import MoonIcon from "./assets/icons/moon.svg";
-import SunIcon from "./assets/icons/sun.svg";
-import BaseLayout from "./layout/BaseLayout";
-import { Dashboard, PageNotFound } from "./screens";
-import Profile from './components/profile/Profile';
-import Notifications from './components/Notifications/Notifications';
-import Logout from './components/logout/Logout';
-import { SidebarProvider } from './context/SidebarContext';
-import { UserProvider } from "./context/UserContext";
-import { ProductProvider } from "./context/ProductContext";  // Add ProductProvider
-import ProtectedRoute from "./components/ProtectedRoute";  // Add ProtectedRoute
-import Login from "./loginpage/login";
-import UserManagement from "./components/user-management/UserManagement";
-import ProductManagement from "./components/product-management/ProductManagement";
-import SensorManagement from "./components/sensor-management/SensorManagement";
-import ReportsManagement from "./components/reports/ReportsManagement";
-import UserProductManagement from "./components/user-product-management/UserProductManagement";
-import UserProductsPage from './components/user-product-management/UserProductPage';  // Import the new UserProductsPage
+import { AuthProvider } from "./context/AuthContext";
+import { SidebarProvider } from "./context/SidebarContext";
+import { DARK_THEME } from "./constants/themeConstants";
+import ProtectedRoute from "./components/ProtectedRoute";
+import AdminLayout from "./layout/AdminLayout";
+import LoginPage from "./pages/auth/LoginPage";
+import OverviewPage from "./pages/overview/OverviewPage";
+import DevicesPage from "./pages/devices/DevicesPage";
+import DeviceDetailPage from "./pages/devices/DeviceDetailPage";
+import UsersPage from "./pages/users/UsersPage";
+import UserDetailPage from "./pages/users/UserDetailPage";
+import ProductsPage from "./pages/catalog/ProductsPage";
+import SensorsPage from "./pages/catalog/SensorsPage";
+import EnquiriesPage from "./pages/support/EnquiriesPage";
+import FeedbackPage from "./pages/support/FeedbackPage";
+import NotificationsPage from "./pages/notifications/NotificationsPage";
+import AuditLogsPage from "./pages/audit/AuditLogsPage";
+import ProfilePage from "./pages/profile/ProfilePage";
+import { PageNotFound } from "./screens";
 
 function App() {
-  const { theme, toggleTheme } = useContext(ThemeContext);
+  const { theme } = useContext(ThemeContext);
 
   useEffect(() => {
     if (theme === DARK_THEME) {
@@ -34,121 +36,46 @@ function App() {
   }, [theme]);
 
   return (
-    <Router>
-      <Routes>
-        {/* Route for Login without providers */}
-        <Route path="/login" element={<Login />} />
+    <AuthProvider>
+      <Router>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
 
-        {/* Main application routes with providers */}
-        <Route
-          element={
-            <SidebarProvider>
-              <UserProvider>
-                <ProductProvider> {/* Wrap inside ProductProvider */}
-                  <BaseLayout />
-                </ProductProvider>
-              </UserProvider>
-            </SidebarProvider>
-          }
-        >
-          {/* Protected Routes */}
           <Route
-            path="/"
             element={
               <ProtectedRoute>
-                <Dashboard />
+                <SidebarProvider>
+                  <AdminLayout />
+                </SidebarProvider>
               </ProtectedRoute>
             }
-          />
-          <Route
-            path="/user-management"
-            element={
-              <ProtectedRoute>
-                <UserManagement />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/product-management"
-            element={
-              <ProtectedRoute>
-                <ProductManagement />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/user-product-management"
-            element={
-              <ProtectedRoute>
-                <UserProductManagement />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/user-products/:userId"  // Added User Products page with dynamic userId
-            element={
-              <ProtectedRoute>
-                <UserProductsPage />  {/* Add UserProductsPage for dynamic route */}
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/sensor-management"
-            element={
-              <ProtectedRoute>
-                <SensorManagement />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/reports"
-            element={
-              <ProtectedRoute>
-                <ReportsManagement />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <Profile />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/notifications"
-            element={
-              <ProtectedRoute>
-                <Notifications />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/logout"
-            element={
-              <ProtectedRoute>
-                <Logout />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="*" element={<PageNotFound />} />
-        </Route>
-      </Routes>
+          >
+            <Route path="/" element={<OverviewPage />} />
+            <Route path="/devices" element={<DevicesPage />} />
+            <Route path="/devices/:uid" element={<DeviceDetailPage />} />
+            <Route path="/users" element={<UsersPage />} />
+            <Route path="/users/:userId" element={<UserDetailPage />} />
+            <Route path="/products" element={<ProductsPage />} />
+            <Route path="/sensors" element={<SensorsPage />} />
+            <Route path="/enquiries" element={<EnquiriesPage />} />
+            <Route path="/feedback" element={<FeedbackPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/audit-logs" element={<AuditLogsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
 
-      {/* Theme Toggle Button */}
-      <button
-        type="button"
-        className="theme-toggle-btn"
-        onClick={toggleTheme}
-      >
-        <img
-          className="theme-icon"
-          src={theme === LIGHT_THEME ? SunIcon : MoonIcon}
-          alt="Toggle theme"
-        />
-      </button>
-    </Router>
+            {/* Legacy route redirects */}
+            <Route path="/user-management" element={<Navigate to="/users" replace />} />
+            <Route path="/product-management" element={<Navigate to="/products" replace />} />
+            <Route path="/sensor-management" element={<Navigate to="/sensors" replace />} />
+            <Route path="/user-product-management" element={<Navigate to="/devices" replace />} />
+            <Route path="/reports" element={<Navigate to="/audit-logs" replace />} />
+
+            <Route path="*" element={<PageNotFound />} />
+          </Route>
+        </Routes>
+      </Router>
+      <ToastContainer position="bottom-right" autoClose={3500} />
+    </AuthProvider>
   );
 }
 
