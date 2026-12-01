@@ -153,8 +153,16 @@ export const unwrapData = (response) => {
  */
 export const extractErrorMessage = (error, fallback = "An unexpected error occurred.") => {
   if (!error) return fallback;
+  const status = error.response?.status;
   const data = error.response?.data;
-  if (typeof data === "string" && data.trim()) return data;
+  if (typeof data === "string" && data.trim()) {
+    if (data.trim().startsWith("<")) {
+      return status === 404
+        ? `Endpoint not found (404). Make sure the backend has the latest /api/v1/admin routes deployed.`
+        : `Server returned HTTP ${status || "error"}.`;
+    }
+    return data;
+  }
   if (data?.message) return data.message;
   if (data?.error?.message) return data.error.message;
   if (typeof data?.error === "string") return data.error;
