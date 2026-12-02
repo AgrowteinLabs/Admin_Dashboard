@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import QRCode from "qrcode";
+import leafLogo from "../../assets/images/leaf.png";
 import {
   MdAdd,
   MdRefresh,
@@ -18,6 +19,7 @@ import {
   preProvisionDevice,
   assignDevice,
   unclaimDevice,
+  rotateClaimCode,
   deleteDevice,
 } from "../../api/adminDevicesApi";
 import { getAdminUsers } from "../../api/adminUsersApi";
@@ -74,8 +76,8 @@ const DevicesPage = () => {
 
   // QR modal
   const [qrTarget, setQrTarget] = useState(null);
-  const [qrFormat, setQrFormat] = useState("uid");
   const [qrDataUrl, setQrDataUrl] = useState("");
+  const [rotatingCode, setRotatingCode] = useState(false);
 
   // Assign modal
   const [assignTarget, setAssignTarget] = useState(null);
@@ -118,12 +120,114 @@ const DevicesPage = () => {
       setQrDataUrl("");
       return;
     }
-    const qrText =
-      qrFormat === "json" ? JSON.stringify({ uid: qrTarget.uid }) : qrTarget.uid;
-    QRCode.toDataURL(qrText, { width: 280, margin: 2 })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(""));
-  }, [qrTarget, qrFormat]);
+    let cancelled = false;
+    const payload = qrTarget.claimCode
+      ? JSON.stringify({ uid: qrTarget.uid, code: qrTarget.claimCode })
+      : JSON.stringify({ uid: qrTarget.uid });
+
+    const renderBrandedQr = async () => {
+      try {
+        const qrCanvas = document.createElement("canvas");
+        await QRCode.toCanvas(qrCanvas, payload, {
+          width: 440,
+          margin: 2,
+          errorCorrectionLevel: "H",
+          color: { dark: "#0f172a", light: "#ffffff" },
+        });
+
+        const W = 600;
+        const H = 740;
+        const card = document.createElement("canvas");
+        card.width = W;
+        card.height = H;
+        const ctx = card.getContext("2d");
+
+        // Card background
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, W, H);
+
+        // Top emerald header bar
+        const grad = ctx.createLinearGradient(0, 0, W, 110);
+        grad.addColorStop(0, "#03856d");
+        grad.addColorStop(1, "#026b57");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, 112);
+
+        // Load Agrowtein leaf logo
+        const logoImg = await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = leafLogo;
+        });
+
+        // Header brand text + small leaf
+        if (logoImg) {
+          ctx.fillStyle = "rgba(255,255,255,0.18)";
+          ctx.beginPath();
+          ctx.roundRect(36, 26, 58, 58, 14);
+          ctx.fill();
+          ctx.drawImage(logoImg, 45, 35, 40, 40);
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 28px Inter, -apple-system, sans-serif";
+        ctx.fillText("AGROWTEIN", logoImg ? 110 : 36, 56);
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.font = "500 16px Inter, -apple-system, sans-serif";
+        ctx.fillText("Smart Farm Controller • Official Claim QR", logoImg ? 110 : 36, 82);
+
+        // Draw QR centered
+        const qrX = (W - qrCanvas.width) / 2;
+        const qrY = 148;
+        ctx.drawImage(qrCanvas, qrX, qrY);
+
+        // Center logo badge inside QR (safe with errorCorrectionLevel: "H")
+        if (logoImg) {
+          const badgeSize = 86;
+          const bx = W / 2 - badgeSize / 2;
+          const by = qrY + qrCanvas.height / 2 - badgeSize / 2;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.roundRect(bx - 6, by - 6, badgeSize + 12, badgeSize + 12, 18);
+          ctx.fill();
+          ctx.strokeStyle = "#e2e8f0";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.drawImage(logoImg, bx + 11, by + 11, badgeSize - 22, badgeSize - 22);
+        }
+
+        // Bottom info box
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.roundRect(48, 608, W - 96, 94, 14);
+        ctx.fill();
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 22px ui-monospace, Menlo, monospace";
+        const formattedCode = qrTarget.claimCode
+          ? qrTarget.claimCode.replace(/(.{4})(?=.)/g, "$1-")
+          : "NO SECRET CODE";
+        ctx.fillText(`UID: ${qrTarget.uid}  •  ${formattedCode}`, W / 2, 648);
+
+        ctx.fillStyle = "#64748b";
+        ctx.font = "500 14px Inter, -apple-system, sans-serif";
+        ctx.fillText("Scan this QR in the Agrowtein Mobile App to claim your controller", W / 2, 680);
+
+        if (!cancelled) setQrDataUrl(card.toDataURL("image/png"));
+      } catch {
+        if (!cancelled) setQrDataUrl("");
+      }
+    };
+
+    renderBrandedQr();
+    return () => {
+      cancelled = true;
+    };
+  }, [qrTarget]);
 
   const loadLookups = async () => {
     try {
@@ -566,64 +670,74 @@ const DevicesPage = () => {
       <Modal
         isOpen={!!qrTarget}
         onClose={() => setQrTarget(null)}
-        title={`Claim QR Code: ${qrTarget?.uid || ""}`}
-        maxWidth={420}
+        title={`Official Claim QR: ${qrTarget?.uid || ""}`}
+        maxWidth={440}
       >
         <div style={{ display: "grid", gap: 14, justifyItems: "center", textAlign: "center" }}>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              className={`btn btn-sm ${qrFormat === "uid" ? "btn-primary" : "btn-secondary"}`}
-              onClick={() => setQrFormat("uid")}
-            >
-              UID Only ({qrTarget?.uid})
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${qrFormat === "json" ? "btn-primary" : "btn-secondary"}`}
-              onClick={() => setQrFormat("json")}
-            >
-              JSON Payload
-            </button>
-          </div>
           {qrDataUrl && (
             <div
               style={{
-                padding: 14,
-                background: "#ffffff",
                 borderRadius: "var(--radius-md)",
+                overflow: "hidden",
                 border: "1px solid var(--border-color)",
+                boxShadow: "var(--shadow-md)",
               }}
             >
               <img
                 src={qrDataUrl}
                 alt={`QR for ${qrTarget?.uid}`}
-                style={{ display: "block", width: 220, height: 220 }}
+                style={{ display: "block", width: 290, height: "auto" }}
               />
             </div>
           )}
-          <div className="mono text-muted" style={{ fontSize: 12 }}>
-            {qrFormat === "json" ? JSON.stringify({ uid: qrTarget?.uid }) : qrTarget?.uid}
+          <div className="mono text-muted" style={{ fontSize: 12, wordBreak: "break-all" }}>
+            {qrTarget?.claimCode
+              ? JSON.stringify({ uid: qrTarget.uid, code: qrTarget.claimCode })
+              : JSON.stringify({ uid: qrTarget?.uid })}
           </div>
-          <div style={{ display: "flex", gap: 10 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             <button
               type="button"
-              className="btn btn-secondary"
-              onClick={() => {
-                const txt = qrFormat === "json" ? JSON.stringify({ uid: qrTarget?.uid }) : qrTarget?.uid;
-                navigator.clipboard?.writeText(txt || "");
-                toast.success("Copied QR value.");
+              className="btn btn-secondary btn-sm"
+              disabled={rotatingCode}
+              onClick={async () => {
+                if (!qrTarget?.uid) return;
+                try {
+                  setRotatingCode(true);
+                  const res = await rotateClaimCode(qrTarget.uid);
+                  const nextCode = res?.claimCode;
+                  setQrTarget((prev) => (prev ? { ...prev, claimCode: nextCode } : prev));
+                  loadDevices();
+                  toast.success("Generated fresh Claim Code.");
+                } catch (err) {
+                  toast.error(extractErrorMessage(err, "Failed to generate claim code."));
+                } finally {
+                  setRotatingCode(false);
+                }
               }}
             >
-              <MdContentCopy size={15} /> Copy
+              <MdRefresh size={15} /> {qrTarget?.claimCode ? "Rotate Code" : "Generate Code"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                const txt = qrTarget?.claimCode
+                  ? JSON.stringify({ uid: qrTarget.uid, code: qrTarget.claimCode })
+                  : JSON.stringify({ uid: qrTarget?.uid });
+                navigator.clipboard?.writeText(txt || "");
+                toast.success("Copied QR payload.");
+              }}
+            >
+              <MdContentCopy size={15} /> Copy Payload
             </button>
             {qrDataUrl && (
               <a
                 href={qrDataUrl}
                 download={`agrowtein-qr-${qrTarget?.uid}.png`}
-                className="btn btn-primary"
+                className="btn btn-primary btn-sm"
               >
-                <MdDownload size={15} /> Download PNG
+                <MdDownload size={15} /> Download Sticker PNG
               </a>
             )}
           </div>

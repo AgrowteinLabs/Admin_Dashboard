@@ -37,6 +37,13 @@ export const unclaimDevice = async (uid) => {
   return unwrapData(response);
 };
 
+export const rotateClaimCode = async (uid) => {
+  const response = await apiClient.post(
+    `/admin/devices/${encodeURIComponent(uid)}/claim-code`
+  );
+  return unwrapData(response);
+};
+
 export const deleteDevice = async (uid, wipeData = false) => {
   const response = await apiClient.delete(
     `/admin/devices/${encodeURIComponent(uid)}`,
