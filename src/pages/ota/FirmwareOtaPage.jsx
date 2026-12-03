@@ -56,7 +56,7 @@ const FirmwareOtaPage = () => {
   // Target devices for Deploy OTA Job
   const [targetDevices, setTargetDevices] = useState([]);
   const [targetSearch, setTargetSearch] = useState("");
-  const [onlySyncedTargets, setOnlySyncedTargets] = useState(false);
+  const [onlySyncedTargets, setOnlySyncedTargets] = useState(true);
 
   // Upload form
   const [variant, setVariant] = useState("");
