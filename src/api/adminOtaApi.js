@@ -12,11 +12,40 @@ export const listFirmwareReleases = async (variant = "") => {
   return unwrapData(response);
 };
 
-export const uploadFirmwareRelease = async (formData) => {
-  const response = await apiClient.post("/admin/ota/releases", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+export const uploadFirmwareRelease = async ({ variant, version, changelog, file }) => {
+  const buffer = await file.arrayBuffer();
+  const hashBuffer = await window.crypto.subtle.digest("SHA-256", buffer);
+  const sha256 = Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+  const presignRes = await apiClient.post("/admin/ota/releases/presign", {
+    variant,
+    version,
   });
-  return unwrapData(response);
+  const { uploadUrl, s3Bucket, s3Key } = unwrapData(presignRes);
+
+  const s3Resp = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/octet-stream",
+    },
+    body: file,
+  });
+  if (!s3Resp.ok) {
+    throw new Error(`Direct S3 upload failed (${s3Resp.status} ${s3Resp.statusText})`);
+  }
+
+  const confirmRes = await apiClient.post("/admin/ota/releases/confirm", {
+    variant,
+    version,
+    s3Bucket,
+    s3Key,
+    fileName: file.name,
+    sha256,
+    changelog,
+  });
+  return unwrapData(confirmRes);
 };
 
 export const listOtaJobs = async (variant = "") => {

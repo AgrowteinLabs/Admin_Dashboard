@@ -7,6 +7,9 @@ import {
   MdCancel,
   MdCheckCircle,
   MdErrorOutline,
+  MdEdit,
+  MdSave,
+  MdClose,
 } from "react-icons/md";
 import { toast } from "react-toastify";
 import {
@@ -23,7 +26,11 @@ import {
 import { getAdminDevices } from "../../api/adminDevicesApi";
 import { extractErrorMessage } from "../../api/apiClient";
 import PageHeader from "../../components/common/PageHeader";
+import StatusBadge from "../../components/common/StatusBadge";
+import Pagination from "../../components/common/Pagination";
 import EmptyState from "../../components/common/EmptyState";
+
+const DEVICE_LIMIT = 15;
 
 const formatBytes = (bytes) => {
   if (!bytes) return "0 B";
@@ -36,8 +43,20 @@ const FirmwareOtaPage = () => {
   const [health, setHealth] = useState(null);
   const [releases, setReleases] = useState([]);
   const [jobs, setJobs] = useState([]);
-  const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Paginated & searchable devices for OTA Identity table
+  const [devices, setDevices] = useState([]);
+  const [deviceTotal, setDeviceTotal] = useState(0);
+  const [deviceOffset, setDeviceOffset] = useState(0);
+  const [deviceSearch, setDeviceSearch] = useState("");
+  const [syncFilter, setSyncFilter] = useState(""); // "" | "synced" | "pending"
+  const [syncingUid, setSyncingUid] = useState("");
+
+  // Target devices for Deploy OTA Job
+  const [targetDevices, setTargetDevices] = useState([]);
+  const [targetSearch, setTargetSearch] = useState("");
+  const [onlySyncedTargets, setOnlySyncedTargets] = useState(false);
 
   // Upload form
   const [variant, setVariant] = useState("");
@@ -57,14 +76,13 @@ const FirmwareOtaPage = () => {
   const [editVariant, setEditVariant] = useState("");
   const [editThingName, setEditThingName] = useState("");
 
-  const loadAll = useCallback(async () => {
+  const loadOtaCore = useCallback(async () => {
     try {
       setLoading(true);
-      const [hRes, rRes, jRes, dRes] = await Promise.all([
+      const [hRes, rRes, jRes] = await Promise.all([
         getOtaHealth().catch(() => null),
         listFirmwareReleases(),
         listOtaJobs(),
-        getAdminDevices({ limit: 100, offset: 0 }),
       ]);
       if (hRes?.health) setHealth(hRes.health);
       const relList = rRes?.releases || [];
@@ -73,8 +91,6 @@ const FirmwareOtaPage = () => {
         setSelectedReleaseId(relList[0]._id);
       }
       setJobs(jRes?.jobs || []);
-      const devList = dRes?.devices || dRes?.data?.devices || [];
-      setDevices(Array.isArray(devList) ? devList : []);
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to load OTA data."));
     } finally {
@@ -82,23 +98,91 @@ const FirmwareOtaPage = () => {
     }
   }, [selectedReleaseId]);
 
+  const loadIdentityDevices = useCallback(async () => {
+    try {
+      const res = await getAdminDevices({
+        limit: DEVICE_LIMIT,
+        offset: deviceOffset,
+        q: deviceSearch.trim(),
+      });
+      const list =
+        res?.devices || res?.data?.devices || res?.data || (Array.isArray(res) ? res : []);
+      const count =
+        res?.total ?? res?.pagination?.total ?? res?.data?.total ?? list.length;
+      setDevices(Array.isArray(list) ? list : []);
+      setDeviceTotal(Number(count) || 0);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Failed to load devices."));
+    }
+  }, [deviceOffset, deviceSearch]);
+
+  const loadTargetDevices = useCallback(async () => {
+    try {
+      const res = await getAdminDevices({
+        limit: 100,
+        offset: 0,
+        q: targetSearch.trim(),
+      });
+      const list =
+        res?.devices || res?.data?.devices || res?.data || (Array.isArray(res) ? res : []);
+      setTargetDevices(Array.isArray(list) ? list : []);
+    } catch {
+      // ignore target lookup errors
+    }
+  }, [targetSearch]);
+
+  const loadAll = useCallback(async () => {
+    await Promise.all([loadOtaCore(), loadIdentityDevices(), loadTargetDevices()]);
+  }, [loadOtaCore, loadIdentityDevices, loadTargetDevices]);
+
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    loadOtaCore();
+  }, [loadOtaCore]);
+
+  useEffect(() => {
+    loadIdentityDevices();
+  }, [loadIdentityDevices]);
+
+  useEffect(() => {
+    loadTargetDevices();
+  }, [loadTargetDevices]);
 
   const selectedRelease = useMemo(
     () => releases.find((r) => r._id === selectedReleaseId) || null,
     [releases, selectedReleaseId]
   );
 
-  const eligibleDevices = useMemo(() => {
-    if (!selectedRelease) return devices;
-    return devices.filter(
-      (d) =>
-        !d.firmwareVariant ||
-        d.firmwareVariant.toLowerCase() === selectedRelease.variant.toLowerCase()
-    );
-  }, [devices, selectedRelease]);
+  const visibleIdentityDevices = useMemo(() => {
+    if (!syncFilter) return devices;
+    if (syncFilter === "synced") return devices.filter((d) => Boolean(d.thingName));
+    return devices.filter((d) => !d.thingName);
+  }, [devices, syncFilter]);
+
+  const eligibleTargetDevices = useMemo(() => {
+    let list = targetDevices;
+    if (selectedRelease) {
+      list = list.filter(
+        (d) =>
+          !d.firmwareVariant ||
+          d.firmwareVariant.toLowerCase() === selectedRelease.variant.toLowerCase()
+      );
+    }
+    if (onlySyncedTargets) {
+      list = list.filter((d) => Boolean(d.thingName));
+    }
+    // Sort synced + online devices first so ready targets are easy to spot
+    return [...list].sort((a, b) => {
+      const aReady = a.thingName ? 1 : 0;
+      const bReady = b.thingName ? 1 : 0;
+      if (aReady !== bReady) return bReady - aReady;
+      return (b.online ? 1 : 0) - (a.online ? 1 : 0);
+    });
+  }, [targetDevices, selectedRelease, onlySyncedTargets]);
+
+  const selectableTargetUids = useMemo(
+    () => eligibleTargetDevices.filter((d) => Boolean(d.thingName)).map((d) => d.uid),
+    [eligibleTargetDevices]
+  );
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -108,12 +192,12 @@ const FirmwareOtaPage = () => {
     }
     try {
       setUploading(true);
-      const fd = new FormData();
-      fd.append("variant", variant.trim().toLowerCase());
-      fd.append("version", version.trim());
-      fd.append("changelog", changelog.trim());
-      fd.append("firmware", file);
-      const res = await uploadFirmwareRelease(fd);
+      const res = await uploadFirmwareRelease({
+        variant: variant.trim().toLowerCase(),
+        version: version.trim(),
+        changelog: changelog.trim(),
+        file,
+      });
       toast.success(res?.message || "Firmware uploaded to S3.");
       setVersion("");
       setChangelog("");
@@ -130,6 +214,17 @@ const FirmwareOtaPage = () => {
     setSelectedUids((prev) =>
       prev.includes(uid) ? prev.filter((u) => u !== uid) : [...prev, uid]
     );
+  };
+
+  const handleSelectAllTargets = () => {
+    const allSelected =
+      selectableTargetUids.length > 0 &&
+      selectableTargetUids.every((u) => selectedUids.includes(u));
+    if (allSelected) {
+      setSelectedUids((prev) => prev.filter((u) => !selectableTargetUids.includes(u)));
+    } else {
+      setSelectedUids((prev) => Array.from(new Set([...prev, ...selectableTargetUids])));
+    }
   };
 
   const handleDeploy = async (e) => {
@@ -159,7 +254,7 @@ const FirmwareOtaPage = () => {
     try {
       await refreshOtaJobStatus(jobId);
       toast.success(`Refreshed ${jobId}`);
-      await loadAll();
+      await loadOtaCore();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to refresh job."));
     }
@@ -169,7 +264,7 @@ const FirmwareOtaPage = () => {
     try {
       await cancelOtaJob(jobId, "Canceled from Admin Console");
       toast.success(`Canceled ${jobId}`);
-      await loadAll();
+      await loadOtaCore();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to cancel job."));
     }
@@ -177,9 +272,16 @@ const FirmwareOtaPage = () => {
 
   const handleSyncInfo = async (uid) => {
     try {
+      setSyncingUid(uid);
       const res = await syncDeviceInfo(uid);
-      toast.info(res?.message || `Requested info from ${uid}`);
+      toast.info(res?.message || `Requested GetDeviceInfo from ${uid}. Refreshing in 2.5s...`);
+      setTimeout(() => {
+        loadIdentityDevices();
+        loadTargetDevices();
+        setSyncingUid("");
+      }, 2500);
     } catch (err) {
+      setSyncingUid("");
       toast.error(extractErrorMessage(err, "Failed to send GetDeviceInfo."));
     }
   };
@@ -192,33 +294,32 @@ const FirmwareOtaPage = () => {
       });
       toast.success(`Updated OTA metadata for ${uid}`);
       setEditingUid(null);
-      await loadAll();
+      await Promise.all([loadIdentityDevices(), loadTargetDevices()]);
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to update OTA metadata."));
     }
   };
 
   return (
-    <div className="page-container">
+    <div>
       <PageHeader
         title="Firmware & OTA Rollouts"
         subtitle="Manage per-variant ESP32-S3 binaries on S3 and deploy AWS IoT Jobs"
         actions={
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-secondary"
             onClick={loadAll}
             disabled={loading}
           >
-            <MdRefresh size={18} />
-            Refresh
+            <MdRefresh size={16} /> Refresh
           </button>
         }
       />
 
       {health && (
-        <div className="surface-card" style={{ marginBottom: 16, padding: 14 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center" }}>
+        <div className="card" style={{ marginBottom: 20, padding: "14px 18px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center", fontSize: 13 }}>
             <strong>AWS OTA Status ({health.region}):</strong>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               {health.s3?.ok ? <MdCheckCircle color="#16a34a" /> : <MdErrorOutline color="#dc2626" />}
@@ -236,70 +337,75 @@ const FirmwareOtaPage = () => {
         </div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, marginBottom: 20 }}>
+      <div className="grid-2" style={{ marginBottom: 20 }}>
         {/* Upload Release */}
-        <form className="surface-card" onSubmit={handleUpload} style={{ padding: 18 }}>
-          <h3 style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 8 }}>
-            <MdCloudUpload size={20} /> Upload Firmware Binary
-          </h3>
-          <div style={{ display: "grid", gap: 10 }}>
-            <label>
-              <span>Hardware Variant (e.g. biju-farmv1)</span>
+        <form className="card form-grid" onSubmit={handleUpload}>
+          <div className="card-header" style={{ marginBottom: 4 }}>
+            <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <MdCloudUpload size={20} /> Upload Firmware Binary
+            </h2>
+          </div>
+
+          <div className="grid-2">
+            <div className="form-field">
+              <label>Hardware Variant *</label>
               <input
                 type="text"
-                className="form-input"
                 value={variant}
                 onChange={(e) => setVariant(e.target.value)}
                 placeholder="biju-farmv1"
                 required
               />
-            </label>
-            <label>
-              <span>Semver Version (e.g. 1.0.9)</span>
+            </div>
+            <div className="form-field">
+              <label>Semver Version *</label>
               <input
                 type="text"
-                className="form-input"
                 value={version}
                 onChange={(e) => setVersion(e.target.value)}
                 placeholder="1.0.9"
                 required
               />
-            </label>
-            <label>
-              <span>Changelog (optional)</span>
-              <input
-                type="text"
-                className="form-input"
-                value={changelog}
-                onChange={(e) => setChangelog(e.target.value)}
-                placeholder="Safety & sensor fixes"
-              />
-            </label>
-            <label>
-              <span>Firmware Binary (.bin)</span>
-              <input
-                type="file"
-                accept=".bin"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-                required
-              />
-            </label>
-            <button type="submit" className="btn btn-primary" disabled={uploading}>
-              {uploading ? "Uploading to S3..." : "Upload Release"}
-            </button>
+            </div>
           </div>
+
+          <div className="form-field">
+            <label>Changelog (optional)</label>
+            <input
+              type="text"
+              value={changelog}
+              onChange={(e) => setChangelog(e.target.value)}
+              placeholder="Safety & sensor fixes"
+            />
+          </div>
+
+          <div className="form-field">
+            <label>Firmware Binary (.bin) *</label>
+            <input
+              type="file"
+              accept=".bin"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              required
+            />
+          </div>
+
+          <button type="submit" className="btn btn-primary" disabled={uploading}>
+            {uploading ? "Uploading to S3..." : "Upload Release"}
+          </button>
         </form>
 
         {/* Deploy OTA Job */}
-        <form className="surface-card" onSubmit={handleDeploy} style={{ padding: 18 }}>
-          <h3 style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 8 }}>
-            <MdRocketLaunch size={20} /> Deploy OTA Job
-          </h3>
-          <div style={{ display: "grid", gap: 10 }}>
-            <label>
-              <span>Select Release</span>
+        <form className="card form-grid" onSubmit={handleDeploy}>
+          <div className="card-header" style={{ marginBottom: 4 }}>
+            <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <MdRocketLaunch size={20} /> Deploy OTA Job
+            </h2>
+          </div>
+
+          <div className="grid-2">
+            <div className="form-field">
+              <label>Select Release *</label>
               <select
-                className="form-input"
                 value={selectedReleaseId}
                 onChange={(e) => {
                   setSelectedReleaseId(e.target.value);
@@ -313,159 +419,290 @@ const FirmwareOtaPage = () => {
                   </option>
                 ))}
               </select>
-            </label>
-            <label>
-              <span>Rollout Rate (devices / minute)</span>
+            </div>
+            <div className="form-field">
+              <label>Rollout Rate (devices / min)</label>
               <input
                 type="number"
                 min="1"
                 max="100"
-                className="form-input"
                 value={maxPerMinute}
                 onChange={(e) => setMaxPerMinute(e.target.value)}
               />
-            </label>
-            <div>
-              <div style={{ fontWeight: 600, marginBottom: 6 }}>
-                Target Devices ({selectedUids.length} selected)
-              </div>
-              <div style={{ maxHeight: 160, overflowY: "auto", border: "1px solid var(--border-color, #e5e7eb)", borderRadius: 6, padding: 8 }}>
-                {eligibleDevices.length === 0 ? (
-                  <div style={{ opacity: 0.7, fontSize: 13 }}>No matching devices found.</div>
-                ) : (
-                  eligibleDevices.map((d) => (
-                    <label
-                      key={d.uid}
-                      style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", opacity: d.thingName ? 1 : 0.55 }}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!d.thingName}
-                        checked={selectedUids.includes(d.uid)}
-                        onChange={() => toggleUid(d.uid)}
-                      />
-                      <span>
-                        <strong>{d.uid}</strong> ({d.alias || "Controller"}) —{" "}
-                        {d.thingName ? d.thingName : "No thingName synced"}
-                        {d.firmwareVersion ? ` · v${d.firmwareVersion}` : ""}
-                      </span>
-                    </label>
-                  ))
-                )}
+            </div>
+          </div>
+
+          <div className="form-field">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <label>Target Devices ({selectedUids.length} selected)</label>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setOnlySyncedTargets((prev) => !prev)}
+                >
+                  {onlySyncedTargets ? "Show All" : "Synced Only"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={selectableTargetUids.length === 0}
+                  onClick={handleSelectAllTargets}
+                >
+                  {selectableTargetUids.length > 0 &&
+                  selectableTargetUids.every((u) => selectedUids.includes(u))
+                    ? "Clear Eligible"
+                    : `Select Eligible (${selectableTargetUids.length})`}
+                </button>
               </div>
             </div>
-            <button type="submit" className="btn btn-primary" disabled={deploying || selectedUids.length === 0}>
-              {deploying ? "Creating IoT Job..." : "Start OTA Rollout"}
-            </button>
+
+            <input
+              type="text"
+              placeholder="Search target devices by UID, alias, or thingName..."
+              value={targetSearch}
+              onChange={(e) => setTargetSearch(e.target.value)}
+              style={{ marginBottom: 6 }}
+            />
+
+            <div
+              style={{
+                maxHeight: 210,
+                overflowY: "auto",
+                border: "1px solid var(--border-color)",
+                borderRadius: "var(--radius-sm)",
+                background: "var(--bg-surface-muted)",
+                padding: 8,
+                display: "grid",
+                gap: 6,
+              }}
+            >
+              {eligibleTargetDevices.length === 0 ? (
+                <div className="text-muted" style={{ fontSize: 13, padding: 8 }}>
+                  No matching devices found.
+                </div>
+              ) : (
+                eligibleTargetDevices.map((d) => {
+                  const hasThing = Boolean(d.thingName);
+                  const checked = selectedUids.includes(d.uid);
+                  return (
+                    <label
+                      key={d.uid}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        padding: "7px 10px",
+                        borderRadius: "var(--radius-sm)",
+                        border: `1px solid ${checked ? "var(--primary-color)" : "var(--border-color)"}`,
+                        background: checked ? "var(--primary-soft)" : "var(--bg-surface)",
+                        opacity: hasThing ? 1 : 0.6,
+                        cursor: hasThing ? "pointer" : "not-allowed",
+                      }}
+                    >
+                      <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                        <input
+                          type="checkbox"
+                          disabled={!hasThing}
+                          checked={checked}
+                          onChange={() => toggleUid(d.uid)}
+                        />
+                        <span style={{ fontSize: 13 }}>
+                          <strong className="mono">{d.uid}</strong>{" "}
+                          <span className="text-muted">({d.customName || d.alias || "Controller"})</span>
+                          <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                            {d.thingName ? d.thingName : "No thingName synced — sync or edit below"}
+                            {d.firmwareVariant ? ` • ${d.firmwareVariant}` : ""}
+                            {d.firmwareVersion ? ` · v${d.firmwareVersion}` : ""}
+                          </div>
+                        </span>
+                      </span>
+                      <StatusBadge
+                        status={d.online ? "online" : "offline"}
+                        label={d.online ? "Online" : "Offline"}
+                      />
+                    </label>
+                  );
+                })
+              )}
+            </div>
           </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={deploying || selectedUids.length === 0}
+          >
+            {deploying ? "Creating IoT Job..." : `Start OTA Rollout (${selectedUids.length})`}
+          </button>
         </form>
       </div>
 
       {/* Devices OTA Identity Table */}
-      <div className="surface-card" style={{ padding: 18, marginBottom: 20 }}>
-        <h3 style={{ marginTop: 0 }}>Device OTA Identity & Versions</h3>
-        {devices.length === 0 ? (
-          <EmptyState title="No devices" message="Pre-provision devices first." />
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>UID</th>
-                  <th>Alias</th>
-                  <th>Thing Name (agr&lt;MAC&gt;)</th>
-                  <th>Variant</th>
-                  <th>FW Version</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {devices.map((d) => (
-                  <tr key={d.uid}>
-                    <td><strong>{d.uid}</strong></td>
-                    <td>{d.customName || d.alias || "-"}</td>
-                    <td>
-                      {editingUid === d.uid ? (
-                        <input
-                          type="text"
-                          className="form-input"
-                          value={editThingName}
-                          onChange={(e) => setEditThingName(e.target.value)}
-                          placeholder="agr28:84:85:2A:06:9C"
-                        />
-                      ) : (
-                        d.thingName || <span style={{ opacity: 0.6 }}>Pending sync</span>
-                      )}
-                    </td>
-                    <td>
-                      {editingUid === d.uid ? (
-                        <input
-                          type="text"
-                          className="form-input"
-                          value={editVariant}
-                          onChange={(e) => setEditVariant(e.target.value)}
-                          placeholder="biju-farmv1"
-                        />
-                      ) : (
-                        d.firmwareVariant || "-"
-                      )}
-                    </td>
-                    <td>{d.firmwareVersion || "-"}</td>
-                    <td style={{ display: "flex", gap: 6 }}>
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => handleSyncInfo(d.uid)}
-                        title="Publish GetDeviceInfo to esp32/{uid}/sub"
-                      >
-                        <MdSync size={16} /> Sync
-                      </button>
-                      {editingUid === d.uid ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => handleSaveMeta(d.uid)}
-                          >
-                            Save
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() => setEditingUid(null)}
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() => {
-                            setEditingUid(d.uid);
-                            setEditVariant(d.firmwareVariant || "");
-                            setEditThingName(d.thingName || "");
-                          }}
-                        >
-                          Edit
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div className="card-header">
+          <div>
+            <h2>Device OTA Identity &amp; Versions</h2>
+            <p className="text-muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+              New or existing devices show &ldquo;Pending sync&rdquo; until they respond to Sync (GetDeviceInfo) or have their Thing Name set via Edit.
+            </p>
           </div>
+        </div>
+
+        <div className="filter-bar">
+          <input
+            type="text"
+            className="search-input"
+            placeholder="Search devices by UID, alias, or custom name..."
+            value={deviceSearch}
+            onChange={(e) => {
+              setDeviceOffset(0);
+              setDeviceSearch(e.target.value);
+            }}
+          />
+          <select
+            value={syncFilter}
+            onChange={(e) => setSyncFilter(e.target.value)}
+          >
+            <option value="">All Sync States</option>
+            <option value="synced">Synced (Has Thing Name)</option>
+            <option value="pending">Pending Sync</option>
+          </select>
+        </div>
+
+        {visibleIdentityDevices.length === 0 ? (
+          <EmptyState
+            title="No matching devices"
+            description="Try adjusting your search or sync filter."
+          />
+        ) : (
+          <>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>UID</th>
+                    <th>Alias</th>
+                    <th>Status</th>
+                    <th>Thing Name (agr&lt;MAC&gt;)</th>
+                    <th>Variant</th>
+                    <th>FW Version</th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleIdentityDevices.map((d) => (
+                    <tr key={d.uid}>
+                      <td className="mono"><strong>{d.uid}</strong></td>
+                      <td>{d.customName || d.alias || "—"}</td>
+                      <td>
+                        <StatusBadge
+                          status={d.online ? "online" : "offline"}
+                          label={d.online ? "Online" : "Offline"}
+                        />
+                      </td>
+                      <td>
+                        {editingUid === d.uid ? (
+                          <input
+                            type="text"
+                            value={editThingName}
+                            onChange={(e) => setEditThingName(e.target.value)}
+                            placeholder="agr28:84:85:2A:06:9C"
+                            style={{ width: "100%", minWidth: 180 }}
+                          />
+                        ) : d.thingName ? (
+                          <span className="mono">{d.thingName}</span>
+                        ) : (
+                          <StatusBadge status="pending" label="Pending sync" />
+                        )}
+                      </td>
+                      <td>
+                        {editingUid === d.uid ? (
+                          <input
+                            type="text"
+                            value={editVariant}
+                            onChange={(e) => setEditVariant(e.target.value)}
+                            placeholder="biju-farmv1"
+                            style={{ width: "100%", minWidth: 130 }}
+                          />
+                        ) : (
+                          d.firmwareVariant || "—"
+                        )}
+                      </td>
+                      <td className="mono">{d.firmwareVersion || "—"}</td>
+                      <td>
+                        <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={syncingUid === d.uid}
+                            onClick={() => handleSyncInfo(d.uid)}
+                            title="Publish GetDeviceInfo to esp32/{uid}/sub"
+                          >
+                            <MdSync size={15} />
+                            {syncingUid === d.uid ? "Syncing..." : "Sync"}
+                          </button>
+                          {editingUid === d.uid ? (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => handleSaveMeta(d.uid)}
+                              >
+                                <MdSave size={15} /> Save
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => setEditingUid(null)}
+                              >
+                                <MdClose size={15} /> Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setEditingUid(d.uid);
+                                setEditVariant(d.firmwareVariant || "");
+                                setEditThingName(d.thingName || "");
+                              }}
+                            >
+                              <MdEdit size={15} /> Edit
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              offset={deviceOffset}
+              limit={DEVICE_LIMIT}
+              total={deviceTotal}
+              onPageChange={setDeviceOffset}
+            />
+          </>
         )}
       </div>
 
       {/* OTA Jobs Table */}
-      <div className="surface-card" style={{ padding: 18 }}>
-        <h3 style={{ marginTop: 0 }}>Recent OTA Rollout Jobs</h3>
+      <div className="card">
+        <div className="card-header">
+          <h2>Recent OTA Rollout Jobs</h2>
+        </div>
         {jobs.length === 0 ? (
-          <EmptyState title="No OTA jobs yet" message="Upload a firmware binary and start a rollout above." />
+          <EmptyState
+            title="No OTA jobs yet"
+            description="Upload a firmware binary and start a rollout above."
+          />
         ) : (
-          <div style={{ overflowX: "auto" }}>
+          <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
@@ -474,40 +711,47 @@ const FirmwareOtaPage = () => {
                   <th>AWS Status</th>
                   <th>Targets</th>
                   <th>Created</th>
-                  <th>Actions</th>
+                  <th style={{ textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {jobs.map((job) => (
                   <tr key={job.jobId}>
-                    <td><code>{job.jobId}</code></td>
+                    <td className="mono">{job.jobId}</td>
                     <td>{job.variant} v{job.version}</td>
-                    <td><strong>{job.awsStatus}</strong></td>
+                    <td>
+                      <StatusBadge status={job.awsStatus} />
+                    </td>
                     <td>
                       {(job.targets || []).map((t) => (
                         <div key={t.uid} style={{ fontSize: 12 }}>
-                          {t.uid} ({t.thingName}): <strong>{t.status}</strong>
+                          <span className="mono">{t.uid}</span> ({t.thingName}):{" "}
+                          <strong>{t.status}</strong>
                         </div>
                       ))}
                     </td>
-                    <td>{new Date(job.createdAt).toLocaleString()}</td>
-                    <td style={{ display: "flex", gap: 6 }}>
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => handleRefreshJob(job.jobId)}
-                      >
-                        <MdRefresh size={16} /> Sync Status
-                      </button>
-                      {job.awsStatus === "IN_PROGRESS" && (
+                    <td className="text-muted">
+                      {new Date(job.createdAt).toLocaleString()}
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
                         <button
                           type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() => handleCancelJob(job.jobId)}
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleRefreshJob(job.jobId)}
                         >
-                          <MdCancel size={16} /> Cancel
+                          <MdRefresh size={15} /> Sync Status
                         </button>
-                      )}
+                        {job.awsStatus === "IN_PROGRESS" && (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleCancelJob(job.jobId)}
+                          >
+                            <MdCancel size={15} /> Cancel
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
