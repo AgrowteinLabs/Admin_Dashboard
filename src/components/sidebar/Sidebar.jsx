@@ -4,6 +4,7 @@ import {
   MdOutlineClose,
   MdOutlineDashboard,
   MdOutlineDevices,
+  MdOutlineSystemUpdateAlt,
   MdOutlinePeople,
   MdOutlineInventory2,
   MdOutlineSensors,
@@ -25,6 +26,7 @@ const NAV_GROUPS = [
     items: [
       { to: "/", label: "Overview", icon: MdOutlineDashboard, end: true },
       { to: "/devices", label: "Fleet & Devices", icon: MdOutlineDevices },
+      { to: "/ota", label: "Firmware & OTA", icon: MdOutlineSystemUpdateAlt },
     ],
   },
   {

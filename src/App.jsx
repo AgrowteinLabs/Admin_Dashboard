@@ -13,6 +13,7 @@ import LoginPage from "./pages/auth/LoginPage";
 import OverviewPage from "./pages/overview/OverviewPage";
 import DevicesPage from "./pages/devices/DevicesPage";
 import DeviceDetailPage from "./pages/devices/DeviceDetailPage";
+import FirmwareOtaPage from "./pages/ota/FirmwareOtaPage";
 import UsersPage from "./pages/users/UsersPage";
 import UserDetailPage from "./pages/users/UserDetailPage";
 import ProductsPage from "./pages/catalog/ProductsPage";
@@ -53,6 +54,7 @@ function App() {
             <Route path="/" element={<OverviewPage />} />
             <Route path="/devices" element={<DevicesPage />} />
             <Route path="/devices/:uid" element={<DeviceDetailPage />} />
+            <Route path="/ota" element={<FirmwareOtaPage />} />
             <Route path="/users" element={<UsersPage />} />
             <Route path="/users/:userId" element={<UserDetailPage />} />
             <Route path="/products" element={<ProductsPage />} />
