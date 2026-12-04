@@ -14,18 +14,24 @@ const VARIANT_MAP = {
 
   grace: "badge-amber",
   in_progress: "badge-amber",
+  timed_out: "badge-amber",
   warning: "badge-amber",
   pending: "badge-amber",
+
+  completed: "badge-green",
+  succeeded: "badge-green",
 
   suspended_blocked: "badge-red",
   suspended: "badge-red",
   critical: "badge-red",
   failed: "badge-red",
+  rejected: "badge-red",
   error: "badge-red",
 
   open: "badge-blue",
   new: "badge-blue",
   info: "badge-blue",
+  queued: "badge-blue",
   user: "badge-blue",
   control: "badge-blue",
 
