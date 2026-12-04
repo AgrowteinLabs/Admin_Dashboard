@@ -31,6 +31,7 @@ import StatusBadge from "../../components/common/StatusBadge";
 import Pagination from "../../components/common/Pagination";
 import Modal from "../../components/common/Modal";
 import EmptyState from "../../components/common/EmptyState";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 import PreProvisionModal from "./PreProvisionModal";
 
 const LIMIT = 20;
@@ -88,6 +89,10 @@ const DevicesPage = () => {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [wipeDeviceData, setWipeDeviceData] = useState(false);
   const [deletingDevice, setDeletingDevice] = useState(false);
+
+  // Unclaim confirmation
+  const [unclaimTargetUid, setUnclaimTargetUid] = useState("");
+  const [unclaiming, setUnclaiming] = useState(false);
 
   const loadDevices = useCallback(async () => {
     try {
@@ -345,16 +350,22 @@ const DevicesPage = () => {
     }
   };
 
-  const handleUnclaim = async (uid) => {
-    if (!window.confirm(`Unclaim device ${uid}? This detaches the owner, disables active schedules, and cancels active timers.`)) {
-      return;
-    }
+  const handleUnclaim = (uid) => {
+    setUnclaimTargetUid(uid);
+  };
+
+  const confirmUnclaim = async () => {
+    if (!unclaimTargetUid) return;
     try {
-      await unclaimDevice(uid);
-      toast.success(`Device ${uid} unclaimed.`);
+      setUnclaiming(true);
+      await unclaimDevice(unclaimTargetUid);
+      toast.success(`Device ${unclaimTargetUid} unclaimed.`);
+      setUnclaimTargetUid("");
       loadDevices();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to unclaim device."));
+    } finally {
+      setUnclaiming(false);
     }
   };
 
@@ -743,6 +754,17 @@ const DevicesPage = () => {
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(unclaimTargetUid)}
+        onClose={() => !unclaiming && setUnclaimTargetUid("")}
+        onConfirm={confirmUnclaim}
+        title={`Unclaim Device: ${unclaimTargetUid}`}
+        message={`Unclaim device "${unclaimTargetUid}"? This detaches the owner, disables active schedules, and cancels active timers.`}
+        confirmLabel="Unclaim Device"
+        confirmVariant="warning"
+        loading={unclaiming}
+      />
     </div>
   );
 };

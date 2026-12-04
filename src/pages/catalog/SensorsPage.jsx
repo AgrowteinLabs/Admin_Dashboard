@@ -11,6 +11,7 @@ import { extractErrorMessage } from "../../api/apiClient";
 import PageHeader from "../../components/common/PageHeader";
 import Modal from "../../components/common/Modal";
 import EmptyState from "../../components/common/EmptyState";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 const emptyForm = { name: "", type: "", unit: "", description: "" };
 
@@ -22,6 +23,8 @@ const SensorsPage = () => {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadSensors = useCallback(async () => {
     try {
@@ -77,14 +80,22 @@ const SensorsPage = () => {
     }
   };
 
-  const handleDelete = async (s) => {
-    if (!window.confirm(`Delete sensor "${s.name}"?`)) return;
+  const handleDelete = (s) => {
+    setDeleteTarget(s);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await deleteSensor(s._id);
+      setDeleting(true);
+      await deleteSensor(deleteTarget._id);
       toast.success("Sensor deleted.");
+      setDeleteTarget(null);
       loadSensors();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to delete sensor."));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -223,6 +234,16 @@ const SensorsPage = () => {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Delete Sensor"
+        message={`Permanently delete sensor "${deleteTarget?.name || ""}"?`}
+        confirmLabel="Delete Sensor"
+        loading={deleting}
+      />
     </div>
   );
 };

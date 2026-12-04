@@ -19,6 +19,7 @@ import {
 import { extractErrorMessage } from "../../api/apiClient";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 const DeviceDetailPage = () => {
   const { uid } = useParams();
@@ -34,6 +35,8 @@ const DeviceDetailPage = () => {
   const [loading, setLoading] = useState(true);
   const [commandingPin, setCommandingPin] = useState("");
   const [savingBilling, setSavingBilling] = useState(false);
+  const [deleteScheduleId, setDeleteScheduleId] = useState("");
+  const [deletingSchedule, setDeletingSchedule] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!decodedUid) return;
@@ -85,14 +88,22 @@ const DeviceDetailPage = () => {
     }
   };
 
-  const handleDeleteSchedule = async (scheduleId) => {
-    if (!window.confirm("Delete this schedule from the device?")) return;
+  const handleDeleteSchedule = (scheduleId) => {
+    setDeleteScheduleId(scheduleId);
+  };
+
+  const confirmDeleteSchedule = async () => {
+    if (!deleteScheduleId) return;
     try {
-      await deleteDeviceSchedule(decodedUid, scheduleId);
+      setDeletingSchedule(true);
+      await deleteDeviceSchedule(decodedUid, deleteScheduleId);
       toast.success("Schedule deleted.");
+      setDeleteScheduleId("");
       loadAll();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to delete schedule."));
+    } finally {
+      setDeletingSchedule(false);
     }
   };
 
@@ -430,6 +441,16 @@ const DeviceDetailPage = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteScheduleId)}
+        onClose={() => !deletingSchedule && setDeleteScheduleId("")}
+        onConfirm={confirmDeleteSchedule}
+        title="Delete Schedule"
+        message="Permanently delete this schedule from the device?"
+        confirmLabel="Delete Schedule"
+        loading={deletingSchedule}
+      />
     </div>
   );
 };

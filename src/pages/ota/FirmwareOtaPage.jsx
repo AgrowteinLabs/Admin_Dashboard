@@ -33,6 +33,7 @@ import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
 import Pagination from "../../components/common/Pagination";
 import EmptyState from "../../components/common/EmptyState";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 const DEVICE_LIMIT = 15;
 
@@ -79,6 +80,10 @@ const FirmwareOtaPage = () => {
   const [editingUid, setEditingUid] = useState(null);
   const [editVariant, setEditVariant] = useState("");
   const [editThingName, setEditThingName] = useState("");
+
+  // Confirmation dialog state
+  const [confirmState, setConfirmState] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   const loadOtaCore = useCallback(async () => {
     try {
@@ -268,58 +273,91 @@ const FirmwareOtaPage = () => {
     }
   };
 
-  const handleCancelJob = async (jobId) => {
+  const runConfirmAction = async () => {
+    if (!confirmState?.action) return;
     try {
-      await cancelOtaJob(jobId, "Canceled from Admin Console");
-      toast.success(`Canceled ${jobId}`);
-      await loadOtaCore();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Failed to cancel job."));
+      setConfirmLoading(true);
+      await confirmState.action();
+      setConfirmState(null);
+    } finally {
+      setConfirmLoading(false);
     }
   };
 
-  const handleDeleteRelease = async (rel) => {
-    if (
-      !window.confirm(
-        `Delete ${rel.variant} v${rel.version} (${rel.fileName}) from S3? Devices still needing this version won't be able to download it.`
-      )
-    ) {
-      return;
-    }
-    try {
-      const res = await deleteFirmwareRelease(rel._id);
-      toast.success(res?.message || `Deleted ${rel.variant} v${rel.version}`);
-      if (selectedReleaseId === rel._id) {
-        setSelectedReleaseId("");
-        setSelectedUids([]);
-      }
-      await loadOtaCore();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Failed to delete release."));
-    }
+  const handleCancelJob = (jobId) => {
+    setConfirmState({
+      title: "Cancel OTA Job",
+      message: `Cancel active OTA job "${jobId}"? Devices that have not yet started will skip this rollout.`,
+      confirmLabel: "Cancel Job",
+      confirmVariant: "danger",
+      action: async () => {
+        try {
+          await cancelOtaJob(jobId, "Canceled from Admin Console");
+          toast.success(`Canceled ${jobId}`);
+          await loadOtaCore();
+        } catch (err) {
+          toast.error(extractErrorMessage(err, "Failed to cancel job."));
+        }
+      },
+    });
   };
 
-  const handleDeleteJob = async (jobId) => {
-    try {
-      await deleteOtaJob(jobId);
-      toast.success(`Removed job ${jobId}`);
-      await loadOtaCore();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Failed to delete job."));
-    }
+  const handleDeleteRelease = (rel) => {
+    setConfirmState({
+      title: "Delete Firmware Binary from S3",
+      message: `Permanently delete ${rel.variant} v${rel.version} (${rel.fileName}) from S3? Devices still needing this version won't be able to download it.`,
+      confirmLabel: "Delete from S3",
+      confirmVariant: "danger",
+      action: async () => {
+        try {
+          const res = await deleteFirmwareRelease(rel._id);
+          toast.success(res?.message || `Deleted ${rel.variant} v${rel.version}`);
+          if (selectedReleaseId === rel._id) {
+            setSelectedReleaseId("");
+            setSelectedUids([]);
+          }
+          await loadOtaCore();
+        } catch (err) {
+          toast.error(extractErrorMessage(err, "Failed to delete release."));
+        }
+      },
+    });
   };
 
-  const handleClearFinishedJobs = async () => {
-    if (!window.confirm("Remove all completed, canceled, and failed jobs from this list?")) {
-      return;
-    }
-    try {
-      const res = await clearFinishedOtaJobs();
-      toast.success(res?.message || "Cleared finished OTA jobs.");
-      await loadOtaCore();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Failed to clear finished jobs."));
-    }
+  const handleDeleteJob = (jobId) => {
+    setConfirmState({
+      title: "Delete OTA Job",
+      message: `Remove OTA job "${jobId}" from the dashboard and AWS IoT?`,
+      confirmLabel: "Delete Job",
+      confirmVariant: "danger",
+      action: async () => {
+        try {
+          await deleteOtaJob(jobId);
+          toast.success(`Removed job ${jobId}`);
+          await loadOtaCore();
+        } catch (err) {
+          toast.error(extractErrorMessage(err, "Failed to delete job."));
+        }
+      },
+    });
+  };
+
+  const handleClearFinishedJobs = () => {
+    setConfirmState({
+      title: "Clear Finished OTA Jobs",
+      message: "Remove all completed, canceled, and failed jobs from this list?",
+      confirmLabel: "Clear Finished",
+      confirmVariant: "danger",
+      action: async () => {
+        try {
+          const res = await clearFinishedOtaJobs();
+          toast.success(res?.message || "Cleared finished OTA jobs.");
+          await loadOtaCore();
+        } catch (err) {
+          toast.error(extractErrorMessage(err, "Failed to clear finished jobs."));
+        }
+      },
+    });
   };
 
   const handleSyncInfo = async (uid) => {
@@ -891,6 +929,17 @@ const FirmwareOtaPage = () => {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        onClose={() => !confirmLoading && setConfirmState(null)}
+        onConfirm={runConfirmAction}
+        title={confirmState?.title}
+        message={confirmState?.message || ""}
+        confirmLabel={confirmState?.confirmLabel}
+        confirmVariant={confirmState?.confirmVariant || "danger"}
+        loading={confirmLoading}
+      />
     </div>
   );
 };

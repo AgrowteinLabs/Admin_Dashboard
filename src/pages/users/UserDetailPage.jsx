@@ -23,6 +23,7 @@ import { useAuth } from "../../context/AuthContext";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
 import Modal from "../../components/common/Modal";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 const formatAddress = (addr) => {
   if (!addr) return "—";
@@ -73,6 +74,8 @@ const UserDetailPage = () => {
   const [suspendOpen, setSuspendOpen] = useState(false);
   const [suspendReason, setSuspendReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!userId) return;
@@ -138,25 +141,49 @@ const UserDetailPage = () => {
     }
   };
 
-  const handleRevokeAll = async () => {
-    if (!window.confirm("Revoke all active sessions for this user?")) return;
+  const runConfirmAction = async () => {
+    if (!confirmState?.action) return;
     try {
-      await revokeAllUserSessions(userId);
-      toast.success("All sessions revoked.");
-      loadData();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Failed to revoke sessions."));
+      setConfirmLoading(true);
+      await confirmState.action();
+      setConfirmState(null);
+    } finally {
+      setConfirmLoading(false);
     }
   };
 
-  const handleRevokeOne = async (jti) => {
-    try {
-      await revokeUserSession(userId, jti);
-      toast.success("Session revoked.");
-      loadData();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, "Failed to revoke session."));
-    }
+  const handleRevokeAll = () => {
+    setConfirmState({
+      title: "Revoke All Active Sessions",
+      message: "Revoke all active sessions for this user? They will be signed out everywhere.",
+      confirmLabel: "Revoke All",
+      action: async () => {
+        try {
+          await revokeAllUserSessions(userId);
+          toast.success("All sessions revoked.");
+          loadData();
+        } catch (err) {
+          toast.error(extractErrorMessage(err, "Failed to revoke sessions."));
+        }
+      },
+    });
+  };
+
+  const handleRevokeOne = (jti) => {
+    setConfirmState({
+      title: "Revoke Session",
+      message: `Revoke active session "${jti}"?`,
+      confirmLabel: "Revoke Session",
+      action: async () => {
+        try {
+          await revokeUserSession(userId, jti);
+          toast.success("Session revoked.");
+          loadData();
+        } catch (err) {
+          toast.error(extractErrorMessage(err, "Failed to revoke session."));
+        }
+      },
+    });
   };
 
   return (
@@ -421,6 +448,16 @@ const UserDetailPage = () => {
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        onClose={() => !confirmLoading && setConfirmState(null)}
+        onConfirm={runConfirmAction}
+        title={confirmState?.title}
+        message={confirmState?.message || ""}
+        confirmLabel={confirmState?.confirmLabel}
+        loading={confirmLoading}
+      />
     </div>
   );
 };
