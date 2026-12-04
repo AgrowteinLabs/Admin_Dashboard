@@ -199,6 +199,10 @@ const FirmwareOtaPage = () => {
         file,
       });
       toast.success(res?.message || "Firmware uploaded to S3.");
+      if (res?.release?._id) {
+        setSelectedReleaseId(res.release._id);
+        setSelectedUids([]);
+      }
       setVersion("");
       setChangelog("");
       setFile(null);
@@ -532,9 +536,13 @@ const FirmwareOtaPage = () => {
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={deploying || selectedUids.length === 0}
+            disabled={deploying || !selectedRelease || selectedUids.length === 0}
           >
-            {deploying ? "Creating IoT Job..." : `Start OTA Rollout (${selectedUids.length})`}
+            {deploying
+              ? "Creating IoT Job..."
+              : selectedRelease
+                ? `Start OTA Rollout — ${selectedRelease.variant} v${selectedRelease.version} (${selectedUids.length})`
+                : `Start OTA Rollout (${selectedUids.length})`}
           </button>
         </form>
       </div>
