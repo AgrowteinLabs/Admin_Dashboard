@@ -10,16 +10,20 @@ import {
   MdEdit,
   MdSave,
   MdClose,
+  MdDeleteOutline,
 } from "react-icons/md";
 import { toast } from "react-toastify";
 import {
   getOtaHealth,
   listFirmwareReleases,
   uploadFirmwareRelease,
+  deleteFirmwareRelease,
   listOtaJobs,
   createOtaJob,
   refreshOtaJobStatus,
   cancelOtaJob,
+  deleteOtaJob,
+  clearFinishedOtaJobs,
   syncDeviceInfo,
   updateDeviceOtaMeta,
 } from "../../api/adminOtaApi";
@@ -271,6 +275,50 @@ const FirmwareOtaPage = () => {
       await loadOtaCore();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to cancel job."));
+    }
+  };
+
+  const handleDeleteRelease = async (rel) => {
+    if (
+      !window.confirm(
+        `Delete ${rel.variant} v${rel.version} (${rel.fileName}) from S3? Devices still needing this version won't be able to download it.`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await deleteFirmwareRelease(rel._id);
+      toast.success(res?.message || `Deleted ${rel.variant} v${rel.version}`);
+      if (selectedReleaseId === rel._id) {
+        setSelectedReleaseId("");
+        setSelectedUids([]);
+      }
+      await loadOtaCore();
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Failed to delete release."));
+    }
+  };
+
+  const handleDeleteJob = async (jobId) => {
+    try {
+      await deleteOtaJob(jobId);
+      toast.success(`Removed job ${jobId}`);
+      await loadOtaCore();
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Failed to delete job."));
+    }
+  };
+
+  const handleClearFinishedJobs = async () => {
+    if (!window.confirm("Remove all completed, canceled, and failed jobs from this list?")) {
+      return;
+    }
+    try {
+      const res = await clearFinishedOtaJobs();
+      toast.success(res?.message || "Cleared finished OTA jobs.");
+      await loadOtaCore();
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Failed to clear finished jobs."));
     }
   };
 
@@ -699,10 +747,76 @@ const FirmwareOtaPage = () => {
         )}
       </div>
 
+      {/* Uploaded Firmware Releases Table */}
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div className="card-header">
+          <div>
+            <h2>Uploaded Firmware Releases (S3)</h2>
+            <p className="text-muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+              Stored in S3 for OTA downloads and rollbacks. Delete old binaries once all devices have updated.
+            </p>
+          </div>
+        </div>
+        {releases.length === 0 ? (
+          <EmptyState
+            title="No firmware releases yet"
+            description="Upload a .bin file above to store it in S3."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Variant</th>
+                  <th>Version</th>
+                  <th>File</th>
+                  <th>Size</th>
+                  <th>Uploaded</th>
+                  <th style={{ textAlign: "right" }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {releases.map((rel) => (
+                  <tr key={rel._id}>
+                    <td><strong>{rel.variant}</strong></td>
+                    <td className="mono">v{rel.version}</td>
+                    <td className="mono">{rel.fileName}</td>
+                    <td>{formatBytes(rel.sizeBytes)}</td>
+                    <td className="text-muted">
+                      {new Date(rel.createdAt).toLocaleString()}
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => handleDeleteRelease(rel)}
+                        >
+                          <MdDeleteOutline size={15} /> Delete from S3
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {/* OTA Jobs Table */}
       <div className="card">
-        <div className="card-header">
+        <div className="card-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <h2>Recent OTA Rollout Jobs</h2>
+          {jobs.some((j) => j.awsStatus !== "IN_PROGRESS") && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleClearFinishedJobs}
+            >
+              <MdDeleteOutline size={15} /> Clear Finished
+            </button>
+          )}
         </div>
         {jobs.length === 0 ? (
           <EmptyState
@@ -750,13 +864,22 @@ const FirmwareOtaPage = () => {
                         >
                           <MdRefresh size={15} /> Sync Status
                         </button>
-                        {job.awsStatus === "IN_PROGRESS" && (
+                        {job.awsStatus === "IN_PROGRESS" ? (
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"
                             onClick={() => handleCancelJob(job.jobId)}
                           >
                             <MdCancel size={15} /> Cancel
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleDeleteJob(job.jobId)}
+                            title="Delete job from list and AWS IoT"
+                          >
+                            <MdDeleteOutline size={15} /> Delete
                           </button>
                         )}
                       </div>

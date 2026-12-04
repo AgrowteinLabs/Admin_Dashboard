@@ -75,6 +75,25 @@ export const cancelOtaJob = async (jobId, reason = "") => {
   return unwrapData(response);
 };
 
+export const deleteFirmwareRelease = async (releaseId) => {
+  const response = await apiClient.delete(
+    `/admin/ota/releases/${encodeURIComponent(releaseId)}`
+  );
+  return unwrapData(response);
+};
+
+export const deleteOtaJob = async (jobId) => {
+  const response = await apiClient.delete(
+    `/admin/ota/jobs/${encodeURIComponent(jobId)}`
+  );
+  return unwrapData(response);
+};
+
+export const clearFinishedOtaJobs = async () => {
+  const response = await apiClient.delete("/admin/ota/jobs");
+  return unwrapData(response);
+};
+
 export const syncDeviceInfo = async (uid) => {
   const response = await apiClient.post(
     `/admin/devices/${encodeURIComponent(uid)}/sync-info`
