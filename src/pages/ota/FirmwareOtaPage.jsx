@@ -55,7 +55,7 @@ const FirmwareOtaPage = () => {
   const [deviceTotal, setDeviceTotal] = useState(0);
   const [deviceOffset, setDeviceOffset] = useState(0);
   const [deviceSearch, setDeviceSearch] = useState("");
-  const [syncFilter, setSyncFilter] = useState(""); // "" | "synced" | "pending"
+  const [syncFilter, setSyncFilter] = useState("synced"); // "" | "synced" | "pending"
   const [syncingUid, setSyncingUid] = useState("");
 
   // Target devices for Deploy OTA Job
