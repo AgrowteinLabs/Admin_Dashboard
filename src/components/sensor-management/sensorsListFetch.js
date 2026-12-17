@@ -1,8 +1,8 @@
-import axios from 'axios';
+import apiClient from "../../api/apiClient";
 
 const sensorsListFetch = async () => {
   try {
-    const response = await axios.get("https://apiv2.agrowtein.com/api/v1/sensors");
+    const response = await apiClient.get("/sensors");
     return response.data;
   } catch (error) {
     console.error("Error fetching sensors:", error);

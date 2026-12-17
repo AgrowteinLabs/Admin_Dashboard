@@ -1,16 +1,14 @@
-// userUpdate.js
-import axios from 'axios';
+import apiClient from "../../api/apiClient";
 
 const userUpdate = async (userId, userData) => {
   try {
-    const response = await axios.put(`https://apiv2.agrowtein.com/api/v1/users/${userId}`, userData, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
+    const response = await apiClient.put(`/users/${userId}`, userData);
     return response.data;
   } catch (error) {
-    console.error('Error updating user:', error.response ? error.response.data : error.message);
+    console.error(
+      "Error updating user:",
+      error.response ? error.response.data : error.message
+    );
     throw error;
   }
 };

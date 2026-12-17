@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import axios from "axios";
+import apiClient from "../../../api/apiClient";
 import "leaflet/dist/leaflet.css";
 import "./AreaCharts.scss";
 
@@ -12,13 +13,14 @@ const UserLocationsMap = () => {
     const fetchUsersAndGeocode = async () => {
       try {
         // Step 1: Fetch all users from the backend
-        const usersResponse = await axios.get("https://apiv2.agrowtein.com/api/v1/users"); 
-        const users = usersResponse.data;
+        const usersResponse = await apiClient.get("/users");
+        const users = Array.isArray(usersResponse.data) ? usersResponse.data : [];
 
         // Step 2: Geocode each user's city to get coordinates
         const apiKey = "f332bb8ac0c846b8869b185d45cf8cd0"; // Your OpenCage API key
         const geocodedUsers = await Promise.all(
           users.map(async (user) => {
+            if (!user.address) return null;
             const { city, state, country } = user.address;
             try {
               const response = await axios.get(

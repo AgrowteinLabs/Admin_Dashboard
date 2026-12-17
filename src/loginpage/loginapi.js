@@ -1,19 +1,30 @@
 import axios from "axios";
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
 // Function to handle the login API call
 export const loginUser = async (email, password) => {
   try {
     const response = await axios.post(
-      "https://apiv2.agrowtein.com/api/v1/auth/login",
+      `${API_BASE_URL}/auth/login`,
       { email, password },
-      { withCredentials: true }  // Ensures cookies are sent with the request
+      { withCredentials: true }, // Ensures cookies are sent with the request
     );
 
     if (response.status === 200) {
-      const userId = response.data.user._id;
+      const userId = response.data.user?._id || response.data.user?.id;
+      const token = response.data.accessToken || response.data.token;
 
-      // Store only the userId (if needed)
-      localStorage.setItem("userId", userId); // Don't store the token, it's in the cookie
+      if (userId) {
+        localStorage.setItem("userId", userId);
+      }
+      if (token) {
+        localStorage.setItem("token", token);
+        localStorage.setItem("accessToken", token);
+      }
+      if (response.data.refreshToken) {
+        localStorage.setItem("refreshToken", response.data.refreshToken);
+      }
 
       return {
         success: true,
@@ -23,7 +34,10 @@ export const loginUser = async (email, password) => {
   } catch (error) {
     return {
       success: false,
-      message: error.response?.data?.message || "Login failed. Please check your email and password.",
+      message:
+        error.response?.data?.message ||
+        error.response?.data?.error?.message ||
+        "Login failed. Please check your email and password.",
     };
   }
 };

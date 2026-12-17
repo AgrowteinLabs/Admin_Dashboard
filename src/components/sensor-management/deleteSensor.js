@@ -1,12 +1,8 @@
-import axios from 'axios';
+import apiClient from "../../api/apiClient";
 
 const deleteSensor = async (sensorId) => {
   try {
-    const response = await axios.delete(`https://apiv2.agrowtein.com/api/v1/sensors/${sensorId}`, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
+    const response = await apiClient.delete(`/sensors/${sensorId}`);
     return response.data;
   } catch (error) {
     console.error("Error deleting sensor:", error);

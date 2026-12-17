@@ -1,12 +1,8 @@
-import axios from 'axios';
+import apiClient from "../../api/apiClient";
 
 const sensorCreation = async (sensorData) => {
   try {
-    const response = await axios.post('https://apiv2.agrowtein.com/api/v1/sensors', sensorData, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
+    const response = await apiClient.post("/sensors", sensorData);
     return response.data;
   } catch (error) {
     console.error("Error creating sensor:", error);

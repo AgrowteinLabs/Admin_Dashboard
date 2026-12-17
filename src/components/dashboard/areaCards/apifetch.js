@@ -1,32 +1,14 @@
+import apiClient from "../../../api/apiClient";
+
 export default async function data() {
   try {
-    const Users = await fetch(
-      "https://apiv2.agrowtein.com/api/v1/users",
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        withCredentials: true,
-      }
-    );
-    const usersdata = await Users.json();
+    const usersRes = await apiClient.get("/users");
+    const sensorsRes = await apiClient.get("/sensors");
 
-    const Sensors = await fetch(
-      "https://apiv2.agrowtein.com/api/v1/sensors",
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        withCredentials: true,
-      }
-    );
-    const sensorsdata = await Sensors.json();
-
-    return { usersdata, sensorsdata };
+    return {
+      usersdata: usersRes.data,
+      sensorsdata: sensorsRes.data,
+    };
   } catch (err) {
     console.error("Error fetching data:", err);
     return { error: err.message || "An error occurred" };

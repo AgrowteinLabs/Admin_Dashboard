@@ -1,19 +1,11 @@
-import axios from "axios";
+import apiClient from "./apiClient";
 
 /**
  * Fetch all products for a specific user by userId
  */
 export const userProductsFetch = async (userId) => {
   try {
-    const token = localStorage.getItem("token");
-    const response = await axios.get(
-      `https://apiv2.agrowtein.com/api/v1/user/product/${userId}`,
-      {
-        headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-      }
-    );
+    const response = await apiClient.get(`/user/product/${userId}`);
     return response.data;
   } catch (error) {
     console.error("Error fetching user products:", error);
@@ -26,16 +18,8 @@ export const userProductsFetch = async (userId) => {
  */
 export const userProductByUidFetch = async (uid) => {
   try {
-    const token = localStorage.getItem("token");
-    const response = await axios.get(
-      `https://apiv2.agrowtein.com/api/v1/user/product/uid/${uid}`,
-      {
-        headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-      }
-    );
-    return response.data; // Return the fetched user product
+    const response = await apiClient.get(`/user/product/uid/${uid}`);
+    return response.data;
   } catch (error) {
     console.error("Error fetching user product by UID:", error);
     throw error;
@@ -47,17 +31,7 @@ export const userProductByUidFetch = async (uid) => {
  */
 export const createUserProduct = async (productData) => {
   try {
-    const token = localStorage.getItem("token");
-    const response = await axios.post(
-      "https://apiv2.agrowtein.com/api/v1/user/product",
-      productData,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-      }
-    );
+    const response = await apiClient.post("/user/product", productData);
     return response.data;
   } catch (error) {
     console.error(
@@ -71,22 +45,9 @@ export const createUserProduct = async (productData) => {
 /**
  * Update an existing user product by UID
  */
-
 export const updateUserProduct = async (uid, updatedData) => {
   try {
-    const token = localStorage.getItem("token");
-
-    const response = await axios.put(
-      `https://apiv2.agrowtein.com/api/v1/user/product/${uid}`,
-      updatedData,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-      }
-    );
-
+    const response = await apiClient.put(`/user/product/${uid}`, updatedData);
     return response.data;
   } catch (error) {
     console.error(
@@ -102,18 +63,56 @@ export const updateUserProduct = async (uid, updatedData) => {
  */
 export const deleteUserProduct = async (productId) => {
   try {
-    const token = localStorage.getItem("token");
-    const response = await axios.delete(
-      `https://apiv2.agrowtein.com/api/v1/user/product/${productId}`,
-      {
-        headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-      }
-    );
-    return response.data; // Return the success message after deletion
+    const response = await apiClient.delete(`/user/product/${productId}`);
+    return response.data;
   } catch (error) {
     console.error("Error deleting user product:", error);
+    throw error;
+  }
+};
+
+/**
+ * Update global mode for a product (affects all controls)
+ * @param {string} uid - Unique identifier of the product
+ * @param {string} mode - "manual" or "automate"
+ * @returns {Promise<{uid: string, mode: string, updatedControls: string[], skippedControls: string[]}>}
+ */
+export const updateProductMode = async (uid, mode) => {
+  try {
+    const response = await apiClient.post(`/v1/product/${uid}/mode`, { mode });
+    return response.data;
+  } catch (error) {
+    console.error(
+      "Error updating product mode:",
+      error.response?.data?.message || error.message
+    );
+    throw error;
+  }
+};
+
+/**
+ * Update billing status for a device (Admin only)
+ * @param {string} uid
+ * @param {"ACTIVE" | "PAYMENT_HOLD_RECORDING" | "SUSPENDED_BLOCKED"} billingStatus
+ * @param {string} reason
+ */
+export const updateDeviceBillingStatus = async (
+  uid,
+  billingStatus,
+  reason,
+  holdType = "PAYMENT"
+) => {
+  try {
+    const response = await apiClient.patch(
+      `/admin/devices/${uid}/billing-status`,
+      { billingStatus, reason, holdType }
+    );
+    return response.data;
+  } catch (error) {
+    console.error(
+      "Error updating device billing status:",
+      error.response?.data?.error?.message || error.message
+    );
     throw error;
   }
 };

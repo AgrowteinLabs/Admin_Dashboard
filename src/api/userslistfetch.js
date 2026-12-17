@@ -1,11 +1,11 @@
-import axios from "axios";
+import apiClient from "./apiClient";
 
 export const usersFetch = async () => {
-    try {
-        const response = await axios.get("https://apiv2.agrowtein.com/api/v1/users");
-        return response.data;
-    } catch (error) {
-        console.error("Error fetching users:", error);
-        throw error;
-    }
-    };
+  try {
+    const response = await apiClient.get("/users");
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching users:", error);
+    throw error;
+  }
+};
