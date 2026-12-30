@@ -2,7 +2,7 @@ name: Deploy admin dashboard to production EC2
 
 on:
   push:
-    branches: [master]
+    branches: [main]
 
 concurrency:
   group: agrowtrack-production-admin-dashboard
