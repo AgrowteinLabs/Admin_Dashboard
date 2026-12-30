@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import {
+import { MdRouter,
   MdArrowBack,
   MdRefresh,
   MdPowerSettingsNew,
@@ -145,6 +145,8 @@ const DeviceDetailPage = () => {
       </div>
 
       <PageHeader
+        icon={<MdRouter aria-hidden="true" />}
+        tone="fleet"
         title={`Device Console: ${decodedUid}`}
         subtitle={`State Version: ${deviceMeta.stateVersion ?? "—"} • Last Seen: ${
           deviceMeta.lastSeen ? new Date(deviceMeta.lastSeen).toLocaleString() : "Never"

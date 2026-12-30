@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { MdAdd, MdDeleteOutline, MdSave, MdSensors, MdSettingsInputComponent } from "react-icons/md";
+import "./DeviceConfigurationModal.scss";
 import { toast } from "react-toastify";
 import Modal from "../../components/common/Modal";
 import { getSensors } from "../../api/sensorsApi";
@@ -20,6 +22,7 @@ const DeviceConfigurationModal = ({ uid, controls, sensors, onClose, onSaved }) 
     .filter((id) => typeof id === "string"));
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState("");
+  const [sensorQuery, setSensorQuery] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -42,6 +45,19 @@ const DeviceConfigurationModal = ({ uid, controls, sensors, onClose, onSaved }) 
     event.preventDefault();
     if (saving || !catalog) return;
     setError("");
+    const pins = draft.map((control) => control.pin.trim().toUpperCase());
+    if (pins.some((pin, index) => !pin || !draft[index].name.trim()) ||
+        new Set(pins).size !== pins.length) {
+      setError("Each control needs a name and a unique pin.");
+      return;
+    }
+    const invalidRange = draft.find((row) => row.supportsAuto &&
+      (Number(row.min ?? 0) > Number(row.threshHold ?? 0) ||
+       Number(row.threshHold ?? 0) > Number(row.max ?? 0)));
+    if (invalidRange) {
+      setError(`Set the threshold between the minimum and maximum for ${invalidRange.name}.`);
+      return;
+    }
     setSaving(true);
     try {
       const controls = draft.map(({ _id, pin, name, supportsAuto, ...values }) => ({
@@ -65,27 +81,39 @@ const DeviceConfigurationModal = ({ uid, controls, sensors, onClose, onSaved }) 
     }
   }
 
+  const visibleSensors = sensorOptions.filter((sensor) =>
+    `${sensor.name} ${sensor.unit || ""}`.toLowerCase().includes(sensorQuery.trim().toLowerCase())
+  );
+
   return (
-    <Modal isOpen onClose={() => !saving && onClose()} title={`Edit configuration for ${uid}`} maxWidth={780}>
-      <form className="form-grid" onSubmit={save}>
-        <p className="text-muted">Changes update the saved device configuration. No commands are sent to the device.</p>
-        <h4>Controls</h4>
+    <Modal isOpen onClose={() => !saving && onClose()} title={`Device configuration · ${uid}`} maxWidth={840}>
+      <form className="device-config" onSubmit={save}>
+        <p className="device-config__notice">Changes apply to the saved configuration. This editor sends no commands to the device.</p>
+        <section className="device-config__section" aria-labelledby="device-controls-title">
+        <header className="device-config__heading">
+          <div><h4 id="device-controls-title"><MdSettingsInputComponent aria-hidden="true" /> Controls <span>{draft.length}</span></h4>
+          <p>Use the pin configured on the device. Disable active schedules or timers before changing their pins.</p></div>
+          <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setDraft((rows) => [
+            ...rows, { key: crypto.randomUUID(), name: "", pin: "", supportsAuto: false },
+          ])}><MdAdd aria-hidden="true" /> Add control</button>
+        </header>
+        {draft.length === 0 && <p className="device-config__empty">No controls configured. Add a control to get started.</p>}
         {draft.map((row) => (
-          <fieldset key={row.key} className="form-grid" disabled={saving}>
+          <fieldset key={row.key} className="device-config__control form-grid" disabled={saving}>
             <legend>{row.name || "New control"}</legend>
             <div className="grid-2">
-              <label className="form-field">Name
-                <input required value={row.name ?? ""} onChange={(event) => edit(row.key, "name", event.target.value)} />
+              <label className="form-field">Control name
+                <input required placeholder="e.g. Exhaust fan" value={row.name ?? ""} onChange={(event) => edit(row.key, "name", event.target.value)} />
               </label>
               <label className="form-field">Pin
-                <input required value={row.pin ?? ""} onChange={(event) => edit(row.key, "pin", event.target.value)} />
+                <input required placeholder="e.g. D1" value={row.pin ?? ""} onChange={(event) => edit(row.key, "pin", event.target.value)} />
               </label>
             </div>
             <label>
               <input type="checkbox" checked={row.supportsAuto} onChange={(event) => edit(row.key, "supportsAuto", event.target.checked)} /> Supports automatic control
             </label>
             {row.supportsAuto && (
-              <div className="grid-2">
+              <div className="device-config__numbers">
                 {numberFields.map(([field, label]) => (
                   <label className="form-field" key={field}>{label}
                     <input type="number" step="any" required value={row[field] ?? 0} onChange={(event) => edit(row.key, field, event.target.value)} />
@@ -93,21 +121,27 @@ const DeviceConfigurationModal = ({ uid, controls, sensors, onClose, onSaved }) 
                 ))}
               </div>
             )}
-            <button type="button" className="btn btn-danger btn-sm" onClick={() => setDraft((rows) => rows.filter((item) => item.key !== row.key))}>Remove control</button>
+            <button type="button" className="btn btn-secondary btn-sm device-config__remove" onClick={() => setDraft((rows) => rows.filter((item) => item.key !== row.key))}><MdDeleteOutline aria-hidden="true" /> Remove control</button>
           </fieldset>
         ))}
-        <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setDraft((rows) => [
-          ...rows, { key: crypto.randomUUID(), name: "", pin: "", supportsAuto: false },
-        ])}>Add control</button>
+        </section>
 
-        <fieldset className="form-grid" disabled={saving}>
-          <legend>Assigned sensors</legend>
+        <fieldset className="device-config__section device-config__sensors" disabled={saving}>
+          <legend><MdSensors aria-hidden="true" /> Sensors <span>{selected.length} assigned</span></legend>
+          <p>Choose which sensor definitions to assign to this device.</p>
+          {catalog && sensorOptions.length > 0 && (
+            <label className="form-field">Find a sensor
+              <input type="search" value={sensorQuery} onChange={(event) => setSensorQuery(event.target.value)} placeholder="Search by name or unit" />
+            </label>
+          )}
           {!catalog && !error && <p>Loading sensors…</p>}
           {catalog && sensorOptions.length === 0 && <p>No sensor definitions are available.</p>}
-          {sensorOptions.map((sensor) => {
+          {catalog && sensorOptions.length > 0 && visibleSensors.length === 0 && <p>No sensors match your search.</p>}
+          <div className="device-config__sensor-list">
+          {visibleSensors.map((sensor) => {
             const id = sensor._id || sensor.id;
             return (
-              <label key={id}>
+              <label className="device-config__sensor" key={id}>
                 <input type="checkbox" checked={selected.includes(id)} onChange={(event) => {
                   const checked = event.target.checked;
                   setSelected((ids) => checked ? [...ids, id] : ids.filter((value) => value !== id));
@@ -115,12 +149,13 @@ const DeviceConfigurationModal = ({ uid, controls, sensors, onClose, onSaved }) 
               </label>
             );
           })}
+          </div>
         </fieldset>
 
-        {error && <p role="alert">{error}</p>}
-        <div className="modal-actions">
+        {error && <p className="device-config__error" role="alert">{error}</p>}
+        <div className="device-config__footer modal-actions">
           <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={saving || !catalog}>{saving ? "Saving…" : "Save configuration"}</button>
+          <button type="submit" className="btn btn-primary" disabled={saving || !catalog}><MdSave aria-hidden="true" /> {saving ? "Saving…" : "Save configuration"}</button>
         </div>
       </form>
     </Modal>

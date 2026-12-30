@@ -1,25 +1,17 @@
 import PropTypes from "prop-types";
 
-const PageHeader = ({ title, subtitle, actions }) => {
+const PageHeader = ({ title, subtitle, actions, icon, tone }) => {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "flex-start",
-        justifyContent: "space-between",
-        gap: 12,
-        marginBottom: 20,
-        flexWrap: "wrap",
-      }}
-    >
-      <div>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: "var(--text-primary)" }}>{title}</h1>
-        {subtitle && (
-          <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>{subtitle}</p>
-        )}
+    <header className="admin-page-header" data-tone={tone}>
+      <div className="admin-page-heading">
+        {icon && <span className="admin-page-icon">{icon}</span>}
+        <div>
+          <h1>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
       </div>
-      {actions && <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>{actions}</div>}
-    </div>
+      {actions && <div className="admin-page-actions">{actions}</div>}
+    </header>
   );
 };
 
@@ -27,6 +19,8 @@ PageHeader.propTypes = {
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string,
   actions: PropTypes.node,
+  icon: PropTypes.node,
+  tone: PropTypes.oneOf(["activity", "catalog", "fleet", "communication", "overview", "account"]),
 };
 
 export default PageHeader;

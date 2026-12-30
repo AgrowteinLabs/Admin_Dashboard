@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MdAdd, MdEdit, MdDelete, MdRefresh } from "react-icons/md";
+import { MdInventory2, MdAdd, MdEdit, MdDelete, MdRefresh } from "react-icons/md";
 import { toast } from "react-toastify";
 import {
   getProducts,
@@ -111,8 +111,10 @@ const ProductsPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdInventory2 aria-hidden="true" />}
+        tone="catalog"
         title="Product Catalog"
-        subtitle="Manage Agrowtein hardware product models (/products)"
+        subtitle="Manage hardware models available when provisioning devices."
         actions={
           <>
             <button type="button" className="btn btn-secondary" onClick={loadProducts}>

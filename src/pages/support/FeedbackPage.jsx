@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MdCheck, MdRefresh, MdStar } from "react-icons/md";
+import { MdReviews, MdCheck, MdRefresh, MdStar } from "react-icons/md";
 import { toast } from "react-toastify";
 import { getFeedback, updateFeedback } from "../../api/adminSupportApi";
 import { extractErrorMessage } from "../../api/apiClient";
@@ -57,8 +57,10 @@ const FeedbackPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdReviews aria-hidden="true" />}
+        tone="communication"
         title="User Feedback"
-        subtitle="Review user ratings and mark feedback as reviewed"
+        subtitle="Review user ratings and mark feedback as reviewed."
         actions={
           <button type="button" className="btn btn-secondary" onClick={loadFeedback}>
             <MdRefresh size={16} /> Refresh

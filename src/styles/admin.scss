@@ -151,7 +151,7 @@ textarea {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  padding: 20px;
+  padding: clamp(16px, 2vw, 24px);
 }
 
 .card-header {
@@ -212,10 +212,11 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-height: 38px;
   padding: 8px 14px;
   border-radius: var(--radius-sm);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   transition: var(--default-transition);
   white-space: nowrap;
 
@@ -262,11 +263,16 @@ textarea {
 }
 
 .btn-sm {
+  min-height: 30px;
   padding: 5px 10px;
   font-size: 12px;
 }
 
 .btn-icon {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  min-height: 34px;
   padding: 6px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
@@ -454,7 +460,8 @@ body.dark-mode .status-badge {
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: var(--radius-lg, 16px);
   box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.32);
-  padding: 24px;
+  padding: clamp(16px, 3vw, 24px);
+  overscroll-behavior: contain;
   animation: modalSlideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -462,6 +469,7 @@ body.dark-mode .status-badge {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 18px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border-color);
@@ -492,4 +500,97 @@ body.dark-mode .status-badge {
 
 .table-wrap {
   box-shadow: var(--shadow-sm);
+}
+
+/* Shared keyboard and form-label treatment across admin screens. */
+.btn:focus-visible,
+.btn-icon:focus-visible,
+.admin-shell :is(input, select, textarea):focus-visible,
+.modal-card :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+label.form-field {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .modal-card { animation: none; }
+  .btn, .btn-icon { transition: none; }
+}
+
+.admin-page-header {
+  --page-accent: var(--primary-color);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: clamp(16px, 2.5vw, 28px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--page-accent) 7%, var(--bg-surface)), var(--bg-surface) 62%);
+  box-shadow: var(--shadow-sm);
+
+  &[data-tone="account"] { --page-accent: #4669ae; }
+  &[data-tone="catalog"] { --page-accent: #7658a5; }
+  &[data-tone="communication"] { --page-accent: #94601f; }
+  &[data-tone="activity"] { --page-accent: #546b82; }
+}
+
+.admin-page-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  h1 {
+    color: var(--text-primary);
+    font-size: clamp(21px, 2.4vw, 30px);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  p {
+    margin-top: 5px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.admin-page-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--page-accent);
+  background: color-mix(in srgb, var(--page-accent) 12%, var(--bg-surface));
+  font-size: 23px;
+}
+
+.admin-page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-compose {
+  max-width: 760px;
+}
+
+.admin-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
 }

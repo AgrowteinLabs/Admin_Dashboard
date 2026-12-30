@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MdDownload, MdRefresh } from "react-icons/md";
+import { MdHistory, MdDownload, MdRefresh } from "react-icons/md";
 import Papa from "papaparse";
 import { toast } from "react-toastify";
 import { getAuditLogs } from "../../api/adminAuditApi";
@@ -76,8 +76,10 @@ const AuditLogsPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdHistory aria-hidden="true" />}
+        tone="activity"
         title="Audit Logs"
-        subtitle="Inspect platform control commands, alerts, and configuration changes (/admin/audit-logs)"
+        subtitle="Review control commands, alerts, and configuration changes by date and event type."
         actions={
           <>
             <button type="button" className="btn btn-secondary" onClick={loadLogs}>

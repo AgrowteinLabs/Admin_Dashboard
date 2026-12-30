@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MdAdd, MdEdit, MdDelete, MdOpenInNew, MdRefresh } from "react-icons/md";
+import { MdPeople, MdAdd, MdEdit, MdDelete, MdOpenInNew, MdRefresh } from "react-icons/md";
 import { toast } from "react-toastify";
 import {
   getAdminUsers,
@@ -173,8 +173,10 @@ const UsersPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdPeople aria-hidden="true" />}
+        tone="account"
         title="Users & Sessions"
-        subtitle="Manage platform accounts, roles, suspensions, and active sessions"
+        subtitle="Find accounts and manage roles, suspensions, and sessions."
         actions={
           <>
             <button type="button" className="btn btn-secondary" onClick={loadUsers}>
