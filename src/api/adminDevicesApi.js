@@ -96,3 +96,10 @@ export const updateDeviceBillingStatus = async (uid, payload) => {
   );
   return unwrapData(response);
 };
+
+export const updateDeviceConfiguration = async (uid, configuration) => {
+  const response = await apiClient.patch(
+    `/admin/devices/${encodeURIComponent(uid)}/configuration`, configuration
+  );
+  return unwrapData(response);
+};
