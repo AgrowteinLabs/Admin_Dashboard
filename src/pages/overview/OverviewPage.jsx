@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
+import { MdSpaceDashboard,
   MdOutlinePeople,
   MdOutlineDevices,
   MdOutlineBolt,
@@ -82,8 +82,10 @@ const OverviewPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdSpaceDashboard aria-hidden="true" />}
+        tone="overview"
         title="Platform Overview"
-        subtitle="Real-time fleet health, user activity, 24h command telemetry, and billing status"
+        subtitle="Monitor fleet health, user activity, recent commands, and billing status."
         actions={
           <button type="button" className="btn btn-secondary" onClick={loadOverview} disabled={loading}>
             <MdRefresh size={16} />

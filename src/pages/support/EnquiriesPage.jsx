@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MdEditNote, MdRefresh } from "react-icons/md";
+import { MdSupportAgent, MdEditNote, MdRefresh } from "react-icons/md";
 import { toast } from "react-toastify";
 import { getEnquiries, updateEnquiry } from "../../api/adminSupportApi";
 import { extractErrorMessage } from "../../api/apiClient";
@@ -74,8 +74,10 @@ const EnquiriesPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdSupportAgent aria-hidden="true" />}
+        tone="communication"
         title="Support Enquiries"
-        subtitle="Triage customer enquiries, update status, and record admin notes"
+        subtitle="Review enquiries, update their status, and record follow-up notes."
         actions={
           <button type="button" className="btn btn-secondary" onClick={loadEnquiries}>
             <MdRefresh size={16} /> Refresh

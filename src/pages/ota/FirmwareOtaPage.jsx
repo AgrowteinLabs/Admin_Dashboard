@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
+import { MdSystemUpdate,
   MdCloudUpload,
   MdRefresh,
   MdRocketLaunch,
@@ -393,8 +393,10 @@ const FirmwareOtaPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdSystemUpdate aria-hidden="true" />}
+        tone="fleet"
         title="Firmware & OTA Rollouts"
-        subtitle="Manage per-variant ESP32-S3 binaries on S3 and deploy AWS IoT Jobs"
+        subtitle="Upload firmware for a hardware variant and schedule rollouts to selected devices."
         actions={
           <button
             type="button"

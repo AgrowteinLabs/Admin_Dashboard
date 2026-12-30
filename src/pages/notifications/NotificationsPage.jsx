@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MdSend } from "react-icons/md";
+import { MdNotificationsActive, MdSend } from "react-icons/md";
 import { toast } from "react-toastify";
 import { sendAdminNotification } from "../../api/adminNotificationsApi";
 import { getAdminUsers } from "../../api/adminUsersApi";
@@ -85,15 +85,18 @@ const NotificationsPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdNotificationsActive aria-hidden="true" />}
+        tone="communication"
         title="Push Notifications"
-        subtitle="Persist in-app notifications and dispatch mobile FCM push alerts (/admin/notifications/send)"
+        subtitle="Choose an audience and compose an in-app and mobile push notification."
       />
 
-      <div className="card" style={{ maxWidth: 680 }}>
+      <section className="card admin-compose" aria-labelledby="compose-heading">
+        <div className="card-header"><h2 id="compose-heading">Compose notification</h2></div>
         <form onSubmit={handleSubmit} className="form-grid">
           <div className="form-field">
-            <label>Target Audience</label>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <span id="notification-audience">Target audience</span>
+            <div className="admin-page-actions" role="group" aria-labelledby="notification-audience">
               {[
                 { id: "allUsers", label: "All Users" },
                 { id: "userId", label: "Specific User" },
@@ -103,6 +106,7 @@ const NotificationsPage = () => {
                   key={opt.id}
                   type="button"
                   className={`btn btn-sm ${targetType === opt.id ? "btn-primary" : "btn-secondary"}`}
+                  aria-pressed={targetType === opt.id}
                   onClick={() => setTargetType(opt.id)}
                 >
                   {opt.label}
@@ -113,8 +117,8 @@ const NotificationsPage = () => {
 
           {targetType === "userId" && (
             <div className="form-field">
-              <label>Select User *</label>
-              <select value={userId} onChange={(e) => setUserId(e.target.value)} required>
+              <label htmlFor="notification-user">Select User *</label>
+              <select id="notification-user" value={userId} onChange={(e) => setUserId(e.target.value)} required>
                 <option value="">Choose user...</option>
                 {users.map((u) => (
                   <option key={u._id || u.id} value={u._id || u.id}>
@@ -127,8 +131,8 @@ const NotificationsPage = () => {
 
           {targetType === "uid" && (
             <div className="form-field">
-              <label>Select Device UID *</label>
-              <select value={uid} onChange={(e) => setUid(e.target.value)} required>
+              <label htmlFor="notification-device">Select Device UID *</label>
+              <select id="notification-device" value={uid} onChange={(e) => setUid(e.target.value)} required>
                 <option value="">Choose device...</option>
                 {devices.map((d) => (
                   <option key={d.uid} value={d.uid}>
@@ -141,18 +145,18 @@ const NotificationsPage = () => {
 
           <div className="grid-2">
             <div className="form-field">
-              <label>Severity *</label>
-              <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
+              <label htmlFor="notification-severity">Severity *</label>
+              <select id="notification-severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
                 <option value="info">info</option>
                 <option value="warning">warning</option>
                 <option value="critical">critical</option>
               </select>
             </div>
             <div className="form-field">
-              <label>Type (Optional)</label>
+              <label htmlFor="notification-type">Type (Optional)</label>
               <input
                 type="text"
-                value={type}
+                id="notification-type" value={type}
                 onChange={(e) => setType(e.target.value)}
                 placeholder="e.g. maintenance, billing, alert"
               />
@@ -160,34 +164,34 @@ const NotificationsPage = () => {
           </div>
 
           <div className="form-field">
-            <label>Title *</label>
+            <label htmlFor="notification-title">Title *</label>
             <input
               type="text"
               required
-              value={title}
+              id="notification-title" value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Notification title"
             />
           </div>
 
           <div className="form-field">
-            <label>Message Body *</label>
+            <label htmlFor="notification-body">Message Body *</label>
             <textarea
               rows={4}
               required
-              value={body}
+              id="notification-body" value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Write the notification message..."
             />
           </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div className="admin-form-actions">
             <button type="submit" className="btn btn-primary" disabled={sending}>
               <MdSend size={16} /> {sending ? "Sending..." : "Send Notification"}
             </button>
           </div>
         </form>
-      </div>
+      </section>
     </div>
   );
 };

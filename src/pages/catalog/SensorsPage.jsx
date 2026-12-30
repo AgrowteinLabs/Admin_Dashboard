@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MdAdd, MdEdit, MdDelete, MdRefresh } from "react-icons/md";
+import { MdSensors, MdAdd, MdEdit, MdDelete, MdRefresh } from "react-icons/md";
 import { toast } from "react-toastify";
 import {
   getSensors,
@@ -112,8 +112,10 @@ const SensorsPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdSensors aria-hidden="true" />}
+        tone="catalog"
         title="Sensor Catalog"
-        subtitle="Manage supported sensor definitions (/sensors)"
+        subtitle="Define the sensors available for device configuration."
         actions={
           <>
             <button type="button" className="btn btn-secondary" onClick={loadSensors}>

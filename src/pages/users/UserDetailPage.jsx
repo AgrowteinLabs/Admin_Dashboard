@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import {
+import { MdPerson,
   MdArrowBack,
   MdRefresh,
   MdSecurity,
@@ -195,6 +195,8 @@ const UserDetailPage = () => {
       </div>
 
       <PageHeader
+        icon={<MdPerson aria-hidden="true" />}
+        tone="account"
         title={profile.fullName || profile.email || "User Detail"}
         subtitle={`ID: ${userId} • ${profile.email || ""}`}
         actions={

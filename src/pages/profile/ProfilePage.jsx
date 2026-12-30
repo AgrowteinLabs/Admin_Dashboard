@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { MdRefresh } from "react-icons/md";
+import { MdAccountCircle, MdRefresh } from "react-icons/md";
 import { useAuth } from "../../context/AuthContext";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -20,8 +20,10 @@ const ProfilePage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdAccountCircle aria-hidden="true" />}
+        tone="account"
         title="Administrator Profile"
-        subtitle="Your active session and account details"
+        subtitle="Review your account details and active session."
         actions={
           <button
             type="button"

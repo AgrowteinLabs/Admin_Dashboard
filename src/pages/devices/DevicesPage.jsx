@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import QRCode from "qrcode";
 import leafLogo from "../../assets/images/leaf.png";
-import {
+import { MdRouter,
   MdAdd,
   MdRefresh,
   MdOpenInNew,
@@ -372,8 +372,10 @@ const DevicesPage = () => {
   return (
     <div>
       <PageHeader
+        icon={<MdRouter aria-hidden="true" />}
+        tone="fleet"
         title="Fleet & Devices"
-        subtitle="Pre-provision hardware, manage ownership, inspect diagnostics, and control billing holds"
+        subtitle="Find devices, manage ownership, and pre-provision new hardware."
         actions={
           <>
             <button type="button" className="btn btn-secondary" onClick={loadDevices}>
