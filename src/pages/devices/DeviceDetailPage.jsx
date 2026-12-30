@@ -19,12 +19,14 @@ import {
 import { extractErrorMessage } from "../../api/apiClient";
 import PageHeader from "../../components/common/PageHeader";
 import StatusBadge from "../../components/common/StatusBadge";
+import DeviceConfigurationModal from "./DeviceConfigurationModal";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 const DeviceDetailPage = () => {
   const { uid } = useParams();
   const decodedUid = decodeURIComponent(uid || "");
 
+  const [editingConfiguration, setEditingConfiguration] = useState(false);
   const [diagnostics, setDiagnostics] = useState(null);
   const [telemetry, setTelemetry] = useState([]);
   const [billingForm, setBillingForm] = useState({
@@ -154,6 +156,9 @@ const DeviceDetailPage = () => {
               label={deviceMeta.online ? "Online" : "Offline"}
             />
             <StatusBadge status={billingForm.billingStatus} />
+            <button type="button" className="btn btn-primary" disabled={loading || deviceMeta.uid !== decodedUid} onClick={() => setEditingConfiguration(true)}>
+              Edit configuration
+            </button>
             <button type="button" className="btn btn-secondary" onClick={loadAll} disabled={loading}>
               <MdRefresh size={16} /> Refresh
             </button>
@@ -334,7 +339,7 @@ const DeviceDetailPage = () => {
                   <StatusBadge
                     key={idx}
                     status="info"
-                    label={typeof s === "string" ? s : s.name || s.type || "Sensor"}
+                    label={typeof s === "string" ? s : s.sensorId?.name || s.name || s.type || "Sensor"}
                   />
                 ))}
               </div>
@@ -440,6 +445,20 @@ const DeviceDetailPage = () => {
             )}
           </div>
         </div>
+      )}
+
+      {editingConfiguration && (
+        <DeviceConfigurationModal
+          key={decodedUid}
+          uid={decodedUid}
+          controls={controls}
+          sensors={sensors}
+          onClose={() => setEditingConfiguration(false)}
+          onSaved={() => {
+            setEditingConfiguration(false);
+            loadAll();
+          }}
+        />
       )}
 
       <ConfirmDialog
